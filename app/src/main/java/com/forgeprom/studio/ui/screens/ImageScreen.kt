@@ -43,6 +43,7 @@ import com.forgeprom.studio.core.registry.FeatureRegistry
 import com.forgeprom.studio.core.settings.AppSettings
 import com.forgeprom.studio.core.util.Connectivity
 import com.forgeprom.studio.ui.components.PhaseNote
+import com.forgeprom.studio.ui.state.GenerationViewModel
 import com.forgeprom.studio.ui.components.SectionCard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +56,7 @@ import kotlinx.coroutines.withContext
  * R8 — تحليل بصري محلي أو تحليل Gemini اختياري بموافقة صريحة.
  */
 @Composable
-fun ImageScreen(container: AppContainer, onUseAnalysis: () -> Unit) {
+fun ImageScreen(container: AppContainer, generationViewModel: GenerationViewModel, onUseAnalysis: () -> Unit) {
     val settings by container.settings.settings.collectAsState(initial = AppSettings())
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -183,6 +184,7 @@ fun ImageScreen(container: AppContainer, onUseAnalysis: () -> Unit) {
                     s.draft = com.forgeprom.studio.domain.IdeaAnalyzer.analyze(
                         s.sourceInstruction + "\n" + r.generationContext(), s.goal, s.tech
                     )
+                    generationViewModel.loadFromSession()
                     onUseAnalysis()
                 },
                 modifier = Modifier.fillMaxWidth()

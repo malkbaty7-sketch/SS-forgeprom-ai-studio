@@ -16,6 +16,8 @@ class ApiKeyStore(context: Context) {
     companion object {
         const val DEFAULT_OPENAI_URL = "https://api.openai.com/v1"
         const val DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
+        const val DEFAULT_ANTHROPIC_URL = "https://api.anthropic.com"
+        const val DEFAULT_ANTHROPIC_MODEL = "claude-3-5-haiku-latest"
         private const val PREFS = "forgeprom_secure_keys"
     }
 
@@ -43,6 +45,18 @@ class ApiKeyStore(context: Context) {
 
     fun openAiModel(): String = prefs.getString("openai_model", DEFAULT_OPENAI_MODEL) ?: DEFAULT_OPENAI_MODEL
     fun setOpenAiModel(model: String) { prefs.edit().putString("openai_model", model).apply() }
+
+    // ---- Anthropic Messages ----
+    fun anthropicKey(): String = prefs.getString("anthropic_key", "") ?: ""
+    fun setAnthropicKey(key: String) { prefs.edit().putString("anthropic_key", key).apply() }
+
+    fun anthropicBaseUrl(): String =
+        prefs.getString("anthropic_base_url", DEFAULT_ANTHROPIC_URL) ?: DEFAULT_ANTHROPIC_URL
+    fun setAnthropicBaseUrl(url: String) { prefs.edit().putString("anthropic_base_url", url).apply() }
+
+    fun anthropicModel(): String =
+        prefs.getString("anthropic_model", DEFAULT_ANTHROPIC_MODEL) ?: DEFAULT_ANTHROPIC_MODEL
+    fun setAnthropicModel(model: String) { prefs.edit().putString("anthropic_model", model).apply() }
 
     /** هل التخزين مشفر فعلاً؟ (للعرض الصادق في التشخيص) */
     val isEncrypted: Boolean get() = prefs !is InMemoryPrefs

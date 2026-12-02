@@ -72,15 +72,21 @@ fun SettingsScreen(container: AppContainer, onBackup: () -> Unit, onAbout: () ->
 
     var geminiKey by remember { mutableStateOf("") }
     var openAiKey by remember { mutableStateOf("") }
+    var anthropicKey by remember { mutableStateOf("") }
     var baseUrl by remember { mutableStateOf(container.apiKeys.openAiBaseUrl()) }
+    var anthropicBaseUrl by remember { mutableStateOf(container.apiKeys.anthropicBaseUrl()) }
+    var anthropicBaseUrlError by remember { mutableStateOf<String?>(null) }
     var baseUrlError by remember { mutableStateOf<String?>(null) }
     var billingRevision by remember { mutableStateOf(0) }
     var model by remember { mutableStateOf(container.apiKeys.openAiModel()) }
+    var anthropicModel by remember { mutableStateOf(container.apiKeys.anthropicModel()) }
     var showSignOutConfirmation by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         baseUrl = container.apiKeys.openAiBaseUrl()
         model = container.apiKeys.openAiModel()
+        anthropicBaseUrl = container.apiKeys.anthropicBaseUrl()
+        anthropicModel = container.apiKeys.anthropicModel()
     }
 
     Column(
@@ -160,6 +166,28 @@ fun SettingsScreen(container: AppContainer, onBackup: () -> Unit, onAbout: () ->
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
+                value = anthropicKey,
+                onValueChange = { anthropicKey = it },
+                label = { Text("مفتاح Anthropic Claude") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = anthropicBaseUrl,
+                onValueChange = { anthropicBaseUrl = it; anthropicBaseUrlError = null },
+                label = { Text("عنوان Anthropic الأساسي") },
+                isError = anthropicBaseUrlError != null,
+                supportingText = {
+                    Text(anthropicBaseUrlError ?: "HTTPS إلزامي. HTTP مسموح فقط للتطوير المحلي.")
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = anthropicModel,
+                onValueChange = { anthropicModel = it },
+                label = { Text("اسم نموذج Anthropic") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
                 value = baseUrl,
                 onValueChange = { baseUrl = it; baseUrlError = null },
                 label = { Text("عنوان المزود الأساسي") },
@@ -177,17 +205,27 @@ fun SettingsScreen(container: AppContainer, onBackup: () -> Unit, onAbout: () ->
             )
             PrimaryActionButton(onClick = {
                 val policyError = EndpointPolicy.validateBaseUrl(baseUrl)
+                val anthropicPolicyError = EndpointPolicy.validateBaseUrl(anthropicBaseUrl)
                 if (policyError != null) {
                     baseUrlError = policyError
                     return@PrimaryActionButton
                 }
+                if (anthropicPolicyError != null) {
+                    anthropicBaseUrlError = anthropicPolicyError
+                    return@PrimaryActionButton
+                }
                 baseUrlError = null
+                anthropicBaseUrlError = null
                 if (geminiKey.isNotBlank()) container.apiKeys.setGeminiKey(geminiKey.trim())
                 if (openAiKey.isNotBlank()) container.apiKeys.setOpenAiKey(openAiKey.trim())
+                if (anthropicKey.isNotBlank()) container.apiKeys.setAnthropicKey(anthropicKey.trim())
                 container.apiKeys.setOpenAiBaseUrl(baseUrl.trim())
                 container.apiKeys.setOpenAiModel(model.trim())
+                container.apiKeys.setAnthropicBaseUrl(anthropicBaseUrl.trim())
+                container.apiKeys.setAnthropicModel(anthropicModel.trim())
                 geminiKey = ""
                 openAiKey = ""
+                anthropicKey = ""
                 billingRevision++
                 Toast.makeText(context, "تم الحفظ المشفر", Toast.LENGTH_SHORT).show()
             }) {

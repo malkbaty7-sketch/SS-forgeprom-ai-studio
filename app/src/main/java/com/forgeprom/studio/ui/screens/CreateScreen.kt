@@ -1,8 +1,5 @@
 package com.forgeprom.studio.ui.screens
 
-import com.forgeprom.studio.ui.components.ActionGroup
-import com.forgeprom.studio.ui.components.PrimaryActionButton
-import com.forgeprom.studio.ui.components.ScreenHeading
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,28 +7,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import com.forgeprom.studio.ui.i18n.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.forgeprom.studio.core.AppContainer
-import com.forgeprom.studio.domain.IdeaAnalyzer
-import com.forgeprom.studio.domain.PromptTemplates
-import com.forgeprom.studio.ui.components.SectionCard
-import kotlinx.coroutines.launch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.forgeprom.studio.core.AppContainer
+import com.forgeprom.studio.domain.PromptTemplates
+import com.forgeprom.studio.ui.components.ActionGroup
+import com.forgeprom.studio.ui.components.PrimaryActionButton
+import com.forgeprom.studio.ui.components.ScreenHeading
+import com.forgeprom.studio.ui.components.SectionCard
+import com.forgeprom.studio.ui.i18n.Text
+import com.forgeprom.studio.ui.state.GenerationViewModel
 
 private val GOALS = listOf(
     "تطبيق كامل", "ميزة لتطبيق موجود", "واجهة فقط",
@@ -44,14 +42,18 @@ private val TECHS = listOf(
 )
 
 /**
- * R6 — شاشة الإنشاء: وصف حر + هدف + تقنية → تحليل فوري (محلي) ثم شاشة التحليل.
+ * R6/R21 — شاشة الإنشاء: وصف حر + هدف + تقنية → تحليل محلي ثم مراجعة.
+ * State and the analyze action live in [GenerationViewModel].
  */
 @Composable
-fun CreateScreen(container: AppContainer, onAnalyzed: () -> Unit) {
+fun CreateScreen(
+    container: AppContainer,
+    viewModel: GenerationViewModel,
+    onAnalyzed: () -> Unit
+) {
     var idea by remember { mutableStateOf("") }
     var goal by remember { mutableStateOf("غير متأكد") }
     var tech by remember { mutableStateOf("اقترح لي") }
-    val scope = rememberCoroutineScope()
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -115,16 +117,8 @@ fun CreateScreen(container: AppContainer, onAnalyzed: () -> Unit) {
         PrimaryActionButton(
             onClick = {
                 if (idea.isBlank()) return@PrimaryActionButton
-                scope.launch {
-                    val draft = IdeaAnalyzer.analyze(idea, goal, tech)
-                    container.session.clear()
-                    container.session.draft = draft
-                    container.session.sourceInstruction = idea
-                    container.session.goal = goal
-                    container.session.tech = tech
-                    container.logActivity("analyze", draft.summary)
-                    onAnalyzed()
-                }
+                viewModel.analyze(idea, goal, tech)
+                onAnalyzed()
             },
             enabled = idea.isNotBlank(),
             modifier = Modifier.fillMaxWidth()

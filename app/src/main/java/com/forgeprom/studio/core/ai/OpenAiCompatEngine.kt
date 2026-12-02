@@ -8,6 +8,9 @@ import kotlinx.coroutines.delay
 import android.os.SystemClock
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -85,9 +88,7 @@ class OpenAiCompatEngine(
                             "\nRequest: " + request.instruction
                     ))
                 }
-                val body = JSONObject()
-                    .put("model", apiKeyStore.openAiModel())
-                    .put("messages", messages)
+                val body = requestPayload(messages)
                 if (request.useGatewayQueue) return@runCatching queuedResult(key, body, request)
                 val url = apiKeyStore.openAiBaseUrl().trimEnd('/') + "/chat/completions"
                 val httpRequest = Request.Builder()
@@ -106,6 +107,72 @@ class OpenAiCompatEngine(
                 }
             }
         }
+
+
+    /** Streaming chat completions (SSE) for OpenAI-compatible providers. */
+    override fun stream(request: GenerationRequest): Flow<GenerationEvent> = flow {
+        if (request.useGatewayQueue) {
+            emit(GenerationEvent.Completed(generate(request).getOrThrow()))
+            return@flow
+        }
+        val key = apiKeyStore.openAiKey()
+        require(key.isNotBlank()) { "مفتاح API غير مضبوط" }
+        val messages = JSONArray().put(
+            JSONObject().put("role", "system").put(
+                "content",
+                request.assistantSystemInstruction ?: request.cinematicSystem ?: DEFAULT_SYSTEM
+            )
+        )
+        if (request.assistantSystemInstruction != null) {
+            request.conversationHistory.takeLast(6).forEach { turn ->
+                messages.put(JSONObject().put("role", if (turn.role == "assistant") "assistant" else "user")
+                    .put("content", turn.content))
+            }
+            messages.put(JSONObject().put("role", "user").put("content", request.instruction))
+        } else {
+            messages.put(JSONObject().put("role", "user").put(
+                "content",
+                if (request.cinematicSystem != null) request.instruction
+                else "Goal: " + request.goal + "\nTech: " + request.tech +
+                    (if (request.projectContext.isNotBlank()) "\nProject context: " + request.projectContext else "") +
+                    "\nRequest: " + request.instruction
+            ))
+        }
+        val body = requestPayload(messages).put("stream", true)
+        val url = apiKeyStore.openAiBaseUrl().trimEnd('/') + "/chat/completions"
+        val httpRequest = Request.Builder()
+            .url(url)
+            .addHeader("Authorization", "Bearer $key")
+            .addHeader("Accept", "text/event-stream")
+            .post(body.toString().toRequestBody(jsonMedia))
+            .build()
+        client.newCall(httpRequest).execute().use { resp ->
+            require(resp.isSuccessful) { "فشل الطلب (HTTP " + resp.code + ")" }
+            val source = requireNotNull(resp.body).source()
+            val full = StringBuilder()
+            while (!source.exhausted()) {
+                val line = source.readUtf8Line() ?: break
+                if (!line.startsWith("data:")) continue
+                val data = line.substring(5).trim()
+                if (StreamingProtocol.openAiDone(data)) break
+                val text = StreamingProtocol.openAiText(data)
+                if (text.isNotEmpty()) {
+                    full.append(text)
+                    emit(GenerationEvent.TextDelta(text))
+                }
+            }
+            require(full.isNotEmpty()) { "لم يُرجع المزوّد نصاً." }
+            emit(GenerationEvent.Completed(full.toString()))
+        }
+    }.flowOn(Dispatchers.IO)
+
+    private fun requestPayload(messages: JSONArray): JSONObject =
+        JSONObject().put("model", apiKeyStore.openAiModel()).put("messages", messages)
+
+    private companion object {
+        const val DEFAULT_SYSTEM = "You generate professional coding PROMPTS (not code) for AI code platforms. " +
+            "Always include: role, objective, context, request type, tech stack, UI spec, states, interactions, accessibility, anti-bloat code quality constraints, acceptance criteria, output format. State assumptions explicitly."
+    }
 
     private suspend fun queuedResult(key: String, payload: JSONObject, request: GenerationRequest): String {
         val base = apiKeyStore.openAiBaseUrl().trimEnd('/').toHttpUrl()

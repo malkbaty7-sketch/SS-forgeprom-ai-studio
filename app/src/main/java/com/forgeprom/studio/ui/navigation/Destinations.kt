@@ -15,6 +15,7 @@ object Destinations {
     const val IMAGE = "image"
     const val BACKUP = "backup"
     const val PROMPT_LIBRARY = "prompt-library"
+    const val STORY_BOOKS = "story-books"
 
     const val PROJECT_DETAIL = "project/{id}"
     fun projectDetail(id: Long) = "project/" + id

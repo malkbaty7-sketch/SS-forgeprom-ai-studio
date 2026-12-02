@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import com.forgeprom.studio.core.AppContainer
 import com.forgeprom.studio.core.backup.BackupDocument
 import com.forgeprom.studio.core.backup.BackupRules
+import com.forgeprom.studio.core.backup.JsonSizeLimitException
+import com.forgeprom.studio.core.backup.SimpleJson
 import com.forgeprom.studio.core.util.UriText
 import com.forgeprom.studio.ui.components.PhaseNote
 import com.forgeprom.studio.ui.components.PrimaryActionButton
@@ -76,7 +78,7 @@ fun BackupScreen(container: AppContainer) {
         scope.launch {
             try {
                 val json = repository.exportJson()
-                if (json.length > BackupRules.MAX_FILE_CHARS) {
+                if (SimpleJson.utf8Length(json) > BackupRules.MAX_FILE_BYTES) {
                     fail(
                         "حجم بياناتك يتجاوز حد ملف النسخة الاحتياطية (٨ ميغابايت). " +
                             "أرشِف بعض المشاريع أو احذف ما لا تحتاجه ثم أعد المحاولة."
@@ -91,6 +93,11 @@ fun BackupScreen(container: AppContainer) {
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: JsonSizeLimitException) {
+                fail(
+                    "حجم بياناتك يتجاوز حد ملف النسخة الاحتياطية (٨ ميغابايت). " +
+                        "احذف بعض الكتب أو المشاريع ثم أعد المحاولة؛ لم يُكتب أي ملف."
+                )
             } catch (_: Exception) {
                 fail("تعذّر إنشاء النسخة الاحتياطية. أعد المحاولة.")
             } finally {
@@ -109,7 +116,7 @@ fun BackupScreen(container: AppContainer) {
         scope.launch {
             try {
                 val text = withContext(Dispatchers.IO) {
-                    UriText.readLimited(context, uri, BackupRules.MAX_FILE_CHARS)
+                    UriText.readLimitedBytes(context, uri, BackupRules.MAX_FILE_BYTES)
                 }
                 if (text == null) {
                     fail("تعذّر قراءة الملف، أو أنه يتجاوز الحد الأقصى (٨ ميغابايت).")
@@ -141,7 +148,7 @@ fun BackupScreen(container: AppContainer) {
 
         SectionCard("تصدير نسخة احتياطية", icon = Icons.Outlined.UploadFile) {
             Text(
-                "ملف JSON واحد يحتوي المشاريع وموجّهاتها ومحادثاتها ورسائلها وتحليلاتها وملفات المحرر. " +
+                "ملف JSON واحد يحتوي المشاريع وموجّهاتها ومحادثاتها ورسائلها وتحليلاتها وملفات المحرر والكتب المحلية. " +
                     "لا يحتوي مفاتيح API ولا إعدادات الجهاز ولا المسودات غير المحفوظة.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -159,7 +166,8 @@ fun BackupScreen(container: AppContainer) {
         SectionCard("استعادة من ملف", icon = Icons.Outlined.Download) {
             Text(
                 "الاستعادة دمج فقط: تُضاف المشاريع غير الموجودة، ولا يُحذف أو يُستبدل أي شيء. " +
-                    "المشروع الموجود مسبقاً (بالاسم وتاريخ الإنشاء نفسيهما) يُتجاهل مع ملحقاته.",
+                    "المشروع الموجود مسبقاً (بالاسم وتاريخ الإنشاء نفسيهما) يُتجاهل مع ملحقاته وكتبه المرتبطة. " +
+                    "الكتب المستقلة الموجودة تُتجاهل مع أجزائها، وتُضاف الكتب المستقلة الجديدة.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -187,7 +195,8 @@ fun BackupScreen(container: AppContainer) {
             text = {
                 Text(
                     "الملف يحتوي " + document.projects.size + " مشروعاً و" +
-                        document.prompts.size + " موجّهاً. سيُضاف منها ما ليس موجوداً فقط، " +
+                        document.prompts.size + " موجّهاً و" + document.storyBooks.size +
+                        " كتاباً محلياً. سيُضاف منها ما ليس موجوداً فقط، " +
                         "ولن تُحذف بياناتك الحالية. هل تريد المتابعة؟"
                 )
             },
@@ -202,12 +211,16 @@ fun BackupScreen(container: AppContainer) {
                         scope.launch {
                             try {
                                 val report = repository.restoreJson(json)
+                                val skippedProjects = if (report.projectsSkipped > 0) {
+                                    " تُجوهل " + report.projectsSkipped + " مشروعاً موجوداً مسبقاً."
+                                } else ""
+                                val skippedBooks = if (report.booksSkipped > 0) {
+                                    " تُجوهل " + report.booksSkipped + " كتاباً موجوداً مسبقاً."
+                                } else ""
                                 message = "اكتملت الاستعادة: " + report.projectsRestored + " مشروعاً، " +
                                     report.promptsRestored + " موجّهاً، " +
-                                    report.attachmentsRestored + " عنصراً ملحقاً." +
-                                    if (report.projectsSkipped > 0) {
-                                        " تُجوهل " + report.projectsSkipped + " مشروعاً موجوداً مسبقاً."
-                                    } else ""
+                                    report.attachmentsRestored + " عنصراً ملحقاً، " +
+                                    report.booksRestored + " كتاباً." + skippedProjects + skippedBooks
                                 pending = null
                                 pendingJson = null
                             } catch (e: CancellationException) {

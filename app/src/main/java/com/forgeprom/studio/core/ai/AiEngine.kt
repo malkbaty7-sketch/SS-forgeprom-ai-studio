@@ -8,6 +8,8 @@ import com.forgeprom.studio.domain.PromptBuilder
 import com.forgeprom.studio.core.settings.PromptLanguage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 
 /**
@@ -67,6 +69,15 @@ interface AiEngine {
     val isLocal: Boolean
     suspend fun status(settings: AppSettings): EngineStatus
     suspend fun generate(request: GenerationRequest): Result<String>
+
+    /**
+     * Incremental generation where supported. The default preserves every
+     * existing engine and emits one completed result.
+     */
+    fun stream(request: GenerationRequest): Flow<GenerationEvent> = flow {
+        emit(GenerationEvent.Completed(generate(request).getOrThrow()))
+    }
+
     suspend fun analyzeImage(bytes: ByteArray, mime: String, note: String): Result<ImageAnalysisResult>
 }
 
@@ -102,6 +113,17 @@ class LocalRulesEngine : AiEngine {
         }
     }
 
+    override fun stream(request: GenerationRequest): Flow<GenerationEvent> = flow {
+        val full = generate(request).getOrThrow()
+        // Chunk at stable paragraph boundaries so local output can be rendered
+        // progressively without pretending to be a remote token stream.
+        val parts = full.split("\n\n")
+        parts.forEachIndexed { index, part ->
+            emit(GenerationEvent.TextDelta(if (index == 0) part else "\n\n" + part))
+        }
+        emit(GenerationEvent.Completed(full))
+    }
+
     override suspend fun analyzeImage(bytes: ByteArray, mime: String, note: String): Result<ImageAnalysisResult> =
         Result.failure(UnsupportedOperationException(
             "تحليل الصور غير متاح في المحرك المحلي — يحتاج نموذج رؤية سحابياً بموافقتك، أو نموذجاً متعدد الوسائط محلياً قيد التكامل لاحقاً."
@@ -117,14 +139,17 @@ class AiEngineManager(
     private val neuralEngine: LocalNeuralEngine,
     private val localEngine: LocalRulesEngine = LocalRulesEngine(),
     private val geminiEngine: GeminiEngine = GeminiEngine(apiKeyStore),
-    private val openAiEngine: OpenAiCompatEngine = OpenAiCompatEngine(apiKeyStore)
+    private val openAiEngine: OpenAiCompatEngine = OpenAiCompatEngine(apiKeyStore),
+    private val anthropicEngine: AnthropicEngine = AnthropicEngine(apiKeyStore)
 ) {
-    fun allEngines(): List<AiEngine> = listOf(localEngine, neuralEngine, geminiEngine, openAiEngine)
+    fun allEngines(): List<AiEngine> =
+        listOf(localEngine, neuralEngine, geminiEngine, openAiEngine, anthropicEngine)
 
     fun engineById(id: String): AiEngine = when (id) {
         neuralEngine.id -> neuralEngine
         geminiEngine.id -> geminiEngine
         openAiEngine.id -> openAiEngine
+        anthropicEngine.id -> anthropicEngine
         else -> localEngine
     }
 

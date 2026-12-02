@@ -3,17 +3,20 @@ package com.forgeprom.studio.core.backup
 /** حدود صريحة تمنع ملفات ضخمة أو مشوّهة من إغراق الذاكرة أو قاعدة البيانات. */
 object BackupRules {
     const val FORMAT = "forgeprom.backup"
-    const val VERSION = 2
+    const val VERSION = 3
     const val PREVIOUS_VERSION = 1
-    const val MAX_FILE_CHARS = 8 * 1024 * 1024
+    const val MAX_FILE_BYTES = 8 * 1024 * 1024
     const val MAX_PROJECTS = 2_000
     const val MAX_PROMPTS = 20_000
     const val MAX_CHILDREN = 20_000
     const val MAX_CONVERSATIONS = 20_000
     const val MAX_MESSAGES = 100_000
+    const val MAX_BOOKS = 1_000
+    const val MAX_BOOK_PARTS = 100_000
     const val MAX_NAME_CHARS = 200
     const val MAX_TEXT_CHARS = 400_000
     const val MAX_JSON_CHARS = 400_000
+    const val MAX_BOOK_PART_CHARS = 10_000
 }
 
 data class BackupProject(
@@ -95,6 +98,24 @@ data class BackupMessage(
     val createdAt: Long = 0L
 )
 
+data class BackupStoryBook(
+    val id: String,
+    val projectId: Long = 0,
+    val promptId: Long = 0,
+    val title: String,
+    val sourceName: String = "",
+    val sourceType: String = "text",
+    val partCount: Int = 0,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L
+)
+
+data class BackupStoryBookPart(
+    val bookId: String,
+    val partIndex: Int,
+    val content: String
+)
+
 /**
  * مستند النسخ الاحتياطي — يعرض مشاريع المستخدم وموجّاته وملحقاتها.
  *
@@ -108,14 +129,25 @@ data class BackupDocument(
     val editorFiles: List<BackupEditorFile> = emptyList(),
     val imageAnalyses: List<BackupImageAnalysis> = emptyList(),
     val conversations: List<BackupConversation> = emptyList(),
-    val messages: List<BackupMessage> = emptyList()
+    val messages: List<BackupMessage> = emptyList(),
+    val storyBooks: List<BackupStoryBook> = emptyList(),
+    val storyBookParts: List<BackupStoryBookPart> = emptyList()
 ) {
 
     val isEmpty: Boolean
         get() = projects.isEmpty() && prompts.isEmpty() && analyses.isEmpty() &&
-            editorFiles.isEmpty() && imageAnalyses.isEmpty() && conversations.isEmpty() && messages.isEmpty()
+            editorFiles.isEmpty() && imageAnalyses.isEmpty() && conversations.isEmpty() &&
+            messages.isEmpty() && storyBooks.isEmpty() && storyBookParts.isEmpty()
 
-    fun toJson(): String = SimpleJson.stringify(
+    fun toJson(): String {
+        val bookBytes = storyBookParts.sumOf { SimpleJson.utf8Length(it.content) }
+        require(bookBytes <= BackupRules.MAX_FILE_BYTES) { "Story books are too large for one backup" }
+        require(storyBooks.size <= BackupRules.MAX_BOOKS) { "Too many story books" }
+        require(storyBookParts.size <= BackupRules.MAX_BOOK_PARTS) { "Too many story book parts" }
+        require(storyBookParts.all { it.content.length <= BackupRules.MAX_BOOK_PART_CHARS }) {
+            "Story book part is too large"
+        }
+        val json = SimpleJson.stringifyLimited(
         linkedMapOf<String, Any?>(
             "format" to BackupRules.FORMAT,
             "version" to BackupRules.VERSION,
@@ -126,14 +158,22 @@ data class BackupDocument(
             "editorFiles" to editorFiles.map { it.toMap() },
             "imageAnalyses" to imageAnalyses.map { it.toMap() },
             "conversations" to conversations.map { it.toMap() },
-            "messages" to messages.map { it.toMap() }
+            "messages" to messages.map { it.toMap() },
+            "storyBooks" to storyBooks.map { it.toMap() },
+            "storyBookParts" to storyBookParts.map { it.toMap() }
+        ),
+        BackupRules.MAX_FILE_BYTES
         )
-    )
+        if (SimpleJson.utf8Length(json) > BackupRules.MAX_FILE_BYTES) {
+            throw JsonSizeLimitException("Backup exceeds ${BackupRules.MAX_FILE_BYTES} UTF-8 bytes")
+        }
+        return json
+    }
 
     companion object {
 
         fun fromJson(text: String): BackupDocument {
-            require(text.length <= BackupRules.MAX_FILE_CHARS) { "Backup file is too large" }
+            require(SimpleJson.utf8Length(text) <= BackupRules.MAX_FILE_BYTES) { "Backup file is too large" }
             val root = SimpleJson.parse(text) as? Map<*, *>
                 ?: throw IllegalArgumentException("Backup root must be a JSON object")
             val format = root["format"] as? String
@@ -150,6 +190,8 @@ data class BackupDocument(
             val imageAnalysesRaw = root.listField("imageAnalyses")
             val conversationsRaw = root.listField("conversations")
             val messagesRaw = root.listField("messages")
+            val storyBooksRaw = root.listField("storyBooks")
+            val storyBookPartsRaw = root.listField("storyBookParts")
             require(projectsRaw.size <= BackupRules.MAX_PROJECTS) { "Too many projects" }
             require(promptsRaw.size <= BackupRules.MAX_PROMPTS) { "Too many prompts" }
             require(analysesRaw.size <= BackupRules.MAX_CHILDREN) { "Too many analyses" }
@@ -157,6 +199,21 @@ data class BackupDocument(
             require(imageAnalysesRaw.size <= BackupRules.MAX_CHILDREN) { "Too many image analyses" }
             require(conversationsRaw.size <= BackupRules.MAX_CONVERSATIONS) { "Too many conversations" }
             require(messagesRaw.size <= BackupRules.MAX_MESSAGES) { "Too many messages" }
+            require(storyBooksRaw.size <= BackupRules.MAX_BOOKS) { "Too many story books" }
+            require(storyBookPartsRaw.size <= BackupRules.MAX_BOOK_PARTS) { "Too many story book parts" }
+            val bookIds = storyBooksRaw.mapIndexed { i, item ->
+                (item as? Map<*, *>)?.get("id") as? String ?: ""
+            }
+            require(bookIds.all { it.isNotBlank() } && bookIds.distinct().size == bookIds.size) {
+                "Duplicate or invalid story book ids"
+            }
+            val partKeys = storyBookPartsRaw.mapIndexed { i, item ->
+                val m = item as? Map<*, *>
+                ((m?.get("bookId") as? String) ?: "") to (m?.get("partIndex") as? Number)?.toLong()
+            }
+            require(partKeys.all { it.first.isNotBlank() && it.second != null } && partKeys.distinct().size == partKeys.size) {
+                "Duplicate or invalid story book parts"
+            }
 
             return BackupDocument(
                 exportedAt = root["exportedAt"] as? String ?: "",
@@ -172,6 +229,12 @@ data class BackupDocument(
                 },
                 messages = messagesRaw.mapIndexed { i, item ->
                     message(item.objectField("messages", i))
+                },
+                storyBooks = storyBooksRaw.mapIndexed { i, item ->
+                    storyBook(item.objectField("storyBooks", i))
+                },
+                storyBookParts = storyBookPartsRaw.mapIndexed { i, item ->
+                    storyBookPart(item.objectField("storyBookParts", i))
                 }
             )
         }
@@ -257,6 +320,36 @@ data class BackupDocument(
             content = m.textField("content", BackupRules.MAX_TEXT_CHARS),
             createdAt = m.longField("createdAt", 0L)
         )
+
+        private fun storyBook(m: Map<String, Any?>): BackupStoryBook {
+            val id = m.textField("id", 64)
+            require(id.isNotBlank() && id.length <= 64) { "Invalid story book id" }
+            val partCount = m.longField("partCount", 0L)
+            require(partCount in 0L..BackupRules.MAX_BOOK_PARTS.toLong()) { "Invalid part count" }
+            return BackupStoryBook(
+                id = id,
+                projectId = m.longField("projectId", 0L),
+                promptId = m.longField("promptId", 0L),
+                title = m.textField("title", BackupRules.MAX_NAME_CHARS),
+                sourceName = m.textField("sourceName", BackupRules.MAX_NAME_CHARS),
+                sourceType = m.textField("sourceType", 32, "text"),
+                partCount = partCount.toInt(),
+                createdAt = m.longField("createdAt", 0L),
+                updatedAt = m.longField("updatedAt", 0L)
+            )
+        }
+
+        private fun storyBookPart(m: Map<String, Any?>): BackupStoryBookPart {
+            val bookId = m.textField("bookId", 64)
+            require(bookId.isNotBlank()) { "Invalid book part id" }
+            val partIndex = m.longField("partIndex", 0L)
+            require(partIndex in 1L..BackupRules.MAX_BOOK_PARTS.toLong()) { "Invalid part index" }
+            return BackupStoryBookPart(
+                bookId = bookId,
+                partIndex = partIndex.toInt(),
+                content = m.textField("content", BackupRules.MAX_BOOK_PART_CHARS)
+            )
+        }
     }
 }
 
@@ -298,6 +391,16 @@ private fun BackupConversation.toMap(): Map<String, Any?> = linkedMapOf(
 private fun BackupMessage.toMap(): Map<String, Any?> = linkedMapOf(
     "id" to id, "conversationId" to conversationId, "role" to role,
     "content" to content, "createdAt" to createdAt
+)
+
+private fun BackupStoryBook.toMap(): Map<String, Any?> = linkedMapOf(
+    "id" to id, "projectId" to projectId, "promptId" to promptId, "title" to title,
+    "sourceName" to sourceName, "sourceType" to sourceType, "partCount" to partCount,
+    "createdAt" to createdAt, "updatedAt" to updatedAt
+)
+
+private fun BackupStoryBookPart.toMap(): Map<String, Any?> = linkedMapOf(
+    "bookId" to bookId, "partIndex" to partIndex, "content" to content
 )
 
 private fun Any?.objectField(field: String, index: Int): Map<String, Any?> {
