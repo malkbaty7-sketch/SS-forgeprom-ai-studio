@@ -24,6 +24,21 @@ class IdeaAnalyzerImprovementsTest {
     }
 
     @Test
+    fun offlineKeywordsUseTheSameNormalizationAsInput() {
+        for (phrase in listOf("دون إنترنت", "دون انترنت", "بدون إِنْتَرْنِت")) {
+            val draft = IdeaAnalyzer.analyze("تطبيق $phrase", "تطبيق كامل", "Kotlin")
+            assertTrue(phrase, "غير متصل" in draft.features)
+            assertTrue(phrase, draft.requirements.any { it.contains("ترحيلات") })
+        }
+    }
+
+    @Test
+    fun normalizedIntentKeywordsDoNotFallBackToFullApp() {
+        val draft = IdeaAnalyzer.analyze("أعد هيكلة", "غير متأكد", "Kotlin")
+        assertEquals("إعادة هيكلة", draft.intent)
+    }
+
+    @Test
     fun generatedPromptIncludesConcreteRequirementsAndAssumptions() {
         val draft = IdeaAnalyzer.analyze(
             "تطبيق متجر عربي مع سلة ودفع وبحث ويعمل دون إنترنت",

@@ -71,7 +71,7 @@ object IdeaAnalyzer {
     fun analyze(idea: String, goal: String, tech: String): AnalysisDraft {
         val normalized = ArabicSearch.normalize(idea)
         val intent = detectIntent(normalized, goal)
-        val matched = featureRules.filter { (_, keys) -> keys.any { normalized.contains(it) } }
+        val matched = featureRules.filter { (_, keys) -> keys.any { normalized.contains(ArabicSearch.normalize(it)) } }
         val features = matched.map { it.first }
             .ifEmpty { listOf("ميزة أساسية وفق وصف المستخدم") }
 
@@ -133,7 +133,7 @@ object IdeaAnalyzer {
     private fun detectIntent(normalized: String, goal: String): String {
         if (goal != "غير متأكد") return goal
         val scores = intentRules.map { rule ->
-            rule.intent to rule.keywords.count { normalized.contains(it) } * rule.weight
+            rule.intent to rule.keywords.count { normalized.contains(ArabicSearch.normalize(it)) } * rule.weight
         }
         val best = scores.maxByOrNull { it.second }
         return if (best != null && best.second > 0) best.first else "تطبيق كامل"
