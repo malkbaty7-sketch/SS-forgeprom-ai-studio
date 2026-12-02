@@ -32,8 +32,36 @@ jobs:
           if ! ./gradlew testDebugUnitTest --console=plain --stacktrace 2>&1 | tee android-test.log; then
             { find app/build/test-results -name '*.xml' -print0 2>/dev/null | xargs -0 -r grep -h -o '<failure[^>]*' 2>/dev/null || true; } | head -6 | cut -c1-900 | while IFS= read -r detail; do printf '::error::%s\n' "$detail"; done
             while IFS= read -r line; do printf '::error::%s\n' "$line"; done < <(grep -E '^e: |^> Task .*FAILED|^.* > .* FAILED|^Execution failed|^Caused by:' android-test.log | head -5 || true)
+            # Keep actionable diagnostics accessible through the Checks API,
+            # including dependency/daemon failures that have no Kotlin error line.
+            python3 - <<'PYDIAG'
+          import pathlib
+          import xml.etree.ElementTree as ET
+          def error(message):
+              print("::error::" + message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))
+          for report in pathlib.Path(".").glob("**/build/test-results/**/*.xml"):
+              try:
+                  root = ET.parse(report).getroot()
+                  for case in root.iter("testcase"):
+                      for failure in list(case.findall("failure")) + list(case.findall("error")):
+                          error(f"{case.get('classname')}.{case.get('name')}: {(failure.text or failure.get('message', ''))[:5000]}")
+              except ET.ParseError:
+                  pass
+          log = pathlib.Path("android-test.log").read_text(errors="replace")
+          error("Gradle test log tail:\n" + "\n".join(log.splitlines()[-90:])[-12000:])
+          PYDIAG
             exit 1
           fi
+
+      - name: Upload test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-diagnostics
+          path: |
+            android-test.log
+            **/build/test-results/
+            **/build/reports/tests/
 
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
