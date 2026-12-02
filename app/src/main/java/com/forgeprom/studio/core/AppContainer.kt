@@ -1,7 +1,16 @@
 package com.forgeprom.studio.core
 
 import android.content.Context
+import com.forgeprom.studio.cloud.AuthProvider
+import com.forgeprom.studio.cloud.DisabledQuotaGateway
+import com.forgeprom.studio.cloud.EntitlementProvider
+import com.forgeprom.studio.cloud.LocalOnlyAuthProvider
+import com.forgeprom.studio.cloud.LocalOnlyEntitlementProvider
+import com.forgeprom.studio.cloud.NoRemoteSyncTransport
+import com.forgeprom.studio.cloud.QuotaGateway
+import com.forgeprom.studio.cloud.SyncTransport
 import com.forgeprom.studio.core.ai.AiEngineManager
+import com.forgeprom.studio.core.ai.AnthropicEngine
 import com.forgeprom.studio.core.ai.GeminiEngine
 import com.forgeprom.studio.core.ai.LocalNeuralEngine
 import com.forgeprom.studio.core.ai.LocalRulesEngine
@@ -12,6 +21,7 @@ import com.forgeprom.studio.core.editor.DraftStore
 import com.forgeprom.studio.core.jobs.PendingSceneStore
 import com.forgeprom.studio.core.security.ApiKeyStore
 import com.forgeprom.studio.core.security.LocalAuthStore
+import com.forgeprom.studio.core.story.StoryBookRepository
 import com.forgeprom.studio.core.settings.SettingsStore
 import com.forgeprom.studio.domain.AnalysisDraft
 import com.forgeprom.studio.domain.CritiqueData
@@ -52,6 +62,7 @@ class AppContainer(context: Context) {
     val drafts: DraftStore = DraftStore(context)
     val backups: BackupRepository = BackupRepository(db)
     val pendingScenes: PendingSceneStore = PendingSceneStore(context)
+    val storyBooks: StoryBookRepository = StoryBookRepository(db)
     val neuralEngine = LocalNeuralEngine(context)
     val engines: AiEngineManager = AiEngineManager(
         settingsStore = settings,
@@ -59,8 +70,15 @@ class AppContainer(context: Context) {
         localEngine = LocalRulesEngine(),
         neuralEngine = neuralEngine,
         geminiEngine = GeminiEngine(apiKeys),
-        openAiEngine = OpenAiCompatEngine(apiKeys, pendingScenes)
+        openAiEngine = OpenAiCompatEngine(apiKeys, pendingScenes),
+        anthropicEngine = AnthropicEngine(apiKeys)
     )
+    // Cloud capabilities are explicit local-first defaults. A provider can be
+    // supplied later without changing screens or local data ownership.
+    val authProvider: AuthProvider = LocalOnlyAuthProvider()
+    val entitlementProvider: EntitlementProvider = LocalOnlyEntitlementProvider()
+    val quotaGateway: QuotaGateway = DisabledQuotaGateway()
+    val syncTransport: SyncTransport = NoRemoteSyncTransport()
     val session: SessionHolder = SessionHolder()
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

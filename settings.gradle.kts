@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Forgeprom"
 include(":app")
+include(":core:common")
+include(":cloud")

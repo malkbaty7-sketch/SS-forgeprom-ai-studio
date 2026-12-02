@@ -139,6 +139,7 @@ fun ModelsScreen(container: AppContainer) {
                         if (task == "general") add(container.neuralEngine.id to "محلي عصبي")
                         add("cloud.gemini" to "Gemini")
                         add("cloud.openai_compat" to "متوافق OpenAI")
+                        add("cloud.anthropic" to "Anthropic Claude")
                     }
                     options.chunked(2).forEach { group ->
                         ActionGroup {

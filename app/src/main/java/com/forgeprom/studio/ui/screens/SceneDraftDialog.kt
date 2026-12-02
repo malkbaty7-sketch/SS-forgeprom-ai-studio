@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.forgeprom.studio.core.AppContainer
+import com.forgeprom.studio.core.data.StoryBookEntity
 import com.forgeprom.studio.core.ai.LocalNeuralEngine
 import com.forgeprom.studio.core.ai.OpenAiCompatEngine
 import kotlinx.coroutines.flow.first
@@ -101,11 +102,68 @@ internal fun SceneDraftDialog(
     var uploadedParts by remember(key) { mutableIntStateOf(0) }
     var deletedIndex by remember(key) { mutableStateOf(false) }
     var uploadSession by remember(key) { mutableStateOf<(suspend (String, JSONObject?) -> JSONObject)?>(null) }
-    fun clearBookImport() {
-        bookParts = emptyList()
+    var selectedBook by remember(key) { mutableStateOf<StoryBookEntity?>(null) }
+    var preparedAsPdf by remember(key) { mutableStateOf(true) }
+    val localBooks by container.storyBooks.forContext(0L, promptId)
+        .collectAsState(initial = emptyList())
+    fun resetUploadProgress() {
         uploadedParts = 0
         deletedIndex = false
         uploadSession = null
+    }
+    fun clearBookImport() {
+        bookParts = emptyList()
+        selectedBook = null
+        resetUploadProgress()
+    }
+    fun useLibraryBook(book: StoryBookEntity) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                val parts = withContext(Dispatchers.IO) { container.storyBooks.loadParts(book.id) }
+                if (parts.isEmpty()) {
+                    message = "الكتاب المحلي لا يحتوي أجزاء."
+                } else {
+                    bookParts = parts
+                    selectedBook = book
+                    resetUploadProgress()
+                    message = "جُهّز ${parts.size} جزءًا من مكتبة الكتب. لم يُرسل أي نص."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                message = "تعذّر فتح أجزاء الكتاب المحلي."
+            } finally {
+                busy = false
+            }
+        }
+    }
+    fun savePreparedBook() {
+        val parts = bookParts
+        if (parts.isEmpty() || busy) return
+        busy = true
+        scope.launch {
+            try {
+                val book = withContext(Dispatchers.IO) {
+                    container.storyBooks.createFromParts(
+                        title = selectedBook?.title ?: title.ifBlank { "كتاب مستخرج" },
+                        parts = parts,
+                        sourceName = "",
+                        sourceType = if (preparedAsPdf) "pdf" else "epub",
+                        promptId = promptId
+                    )
+                }
+                selectedBook = book
+                message = "حُفظ الكتاب محلياً: ${book.title} (${book.partCount} جزءاً)."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                message = "تعذّر حفظ الكتاب المحلي."
+            } finally {
+                busy = false
+            }
+        }
     }
     fun storyBookId(): String {
         val bookKey = "story_book_$promptId"
@@ -118,6 +176,7 @@ internal fun SceneDraftDialog(
             busy = true
             confirmDelete = false
             clearBookImport()
+            preparedAsPdf = pdf
             message = "جارٍ استخراج نص الكتاب محليًا…"
             scope.launch {
                 try {
@@ -398,7 +457,23 @@ internal fun SceneDraftDialog(
                         OutlinedButton(enabled = !busy && bookParts.isEmpty(), onClick = {
                             epubBookPicker.launch(arrayOf("application/epub+zip", "application/octet-stream"))
                         }) { Text("تجهيز نص كتاب EPUB للفهرسة") }
+                        if (bookParts.isEmpty() && localBooks.isNotEmpty()) {
+                            Text("أو اختر كتاباً محفوظاً في مكتبة الكتب المحلية:")
+                            localBooks.take(10).forEach { book ->
+                                TextButton(enabled = !busy, onClick = { useLibraryBook(book) }) {
+                                    Text("${book.title} · ${book.partCount} جزءاً")
+                                }
+                            }
+                        }
                         if (bookParts.isNotEmpty()) {
+                            selectedBook?.let { book ->
+                                Text("مصدر الأجزاء: مكتبة الكتب المحلية — ${book.title}")
+                            }
+                            if (selectedBook == null) {
+                                TextButton(enabled = !busy, onClick = { savePreparedBook() }) {
+                                    Text("حفظ الأجزاء في مكتبة الكتب المحلية")
+                                }
+                            }
                             Text("الاستبدال ليس ذريًا: يُحذف الفهرس السابق أولًا، ثم يُرسل النص الكامل القابل للاستخراج إلى البوابة. قد يبقى الفهرس الجديد جزئيًا إذا توقف الرفع.")
                             Text("الأجزاء المؤكدة: $uploadedParts من ${bookParts.size}. المتابعة متاحة ما دامت النافذة مفتوحة.")
                             OutlinedButton(enabled = !busy, onClick = { uploadBook() }) {

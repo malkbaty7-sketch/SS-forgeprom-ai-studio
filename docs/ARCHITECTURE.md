@@ -7,11 +7,13 @@
 ## الطبقات
 
 ```
+core/common/ UiState (Loading/Content/Empty/Error) — وحدة Kotlin مستقلة
+cloud/       عقود Auth/Entitlements/Quota/Sync مستقلة عن مزوّد؛ الافتراضي محلي فقط
 ui/          Compose screens + navigation (AppNavHost، 5 تبويبات)
 core/
   AppContainer    حقن يدوي: db + settings + auth + apiKeys + engines + session
-  ai/             AiEngine (واجهة) + LocalRulesEngine + GeminiEngine + OpenAiCompatEngine + AiEngineManager + ProjectContextBuilder
-  data/           Room v3: كيانات المشاريع والمخرجات + محادثات المشروع ورسائلها (ترحيل 1→2→3)
+  ai/             AiEngine (واجهة) + LocalRulesEngine + LocalNeuralEngine + GeminiEngine + OpenAiCompatEngine + AnthropicEngine + AiEngineManager + ProjectContextBuilder
+  data/           Room v4: المشاريع والمخرجات والمحادثات + story_books/story_book_parts (ترحيل 1→2→3→4)
   settings/       DataStore: ثيم، لغة الموجه، موافقة السحابة، محرك كل مهمة
   security/       ApiKeyStore — EncryptedSharedPreferences
   editor/         DraftStore + DraftCodec — مسودات محرر محلية قابلة للاسترداد
@@ -23,6 +25,20 @@ core/
   util/           Connectivity، Exporter (FileProvider + ACTION_SEND)
 domain/            IdeaAnalyzer، PromptBuilder، QualityChecker، Critique، ArabicSearch، ProjectFilters، EndpointPolicy، UsageSummary، PromptTemplates — Kotlin نقي
 ```
+
+## حالة الواجهة والوحدات
+
+تملك ViewModels التوليد والمشاريع والمحرر والمحادثات ومكتبة الكتب، وتعرض StateFlow تجمعه الشاشات وفق دورة الحياة. تدعم واجهة المحركات `stream()` وأحداث النص والاستهلاك والاكتمال؛ المحركات غير المتدفقة تبقى متوافقة بنتيجة نهائية واحدة. Gemini وOpenAI-compatible وAnthropic تملك محللات بث، مع الإلغاء وإغلاق الاستجابة. لم يُتحقق من البث بمفاتيح مزوّدين حقيقية ضمن هذا التحديث.
+
+وحدة `cloud` عقود تمهيدية للمصادقة والاشتراك والحصص والمزامنة، وليست خدمة سحابية منشورة. لا مزوّد مختار ولا مزامنة تلقائية للبيانات؛ LocalOnly هو الافتراضي، ولا تُعدّ الواجهات البديلة المحلية تطبيقاً لحصص إنتاجية.
+
+## مكتبة الكتب والنسخ الاحتياطي
+
+يحتفظ Room v4 بالكتب وأجزائها محلياً، مع فهرس فريد `(bookId, partIndex)` وحذف الأجزاء عند حذف الكتاب. تستورد المكتبة PDF/EPUB النصية ضمن حدود القراءة، وتدعم العنوان والمعاينة والحذف والاسترجاع ببحث كلمات محلي. يمكن إعادة تحميل أجزاء كتاب محفوظ من نافذة المشهد لفهرسته على البوابة بعد موافقة صريحة؛ حفظه محلياً لا يرفعه.
+
+نسخة JSON v3 تقرأ الإصدارات 1–3 وتضم الكتب والأجزاء والمحادثات. التصدير لقطة ضمن معاملة، بسقف 8 MiB محسوب ببايتات UTF-8؛ الاستيراد يطبق السقف نفسه ويرفض تكرار المعرّفات ومفاتيح الأجزاء. الاستعادة دمجية بمعاملة وإعادة ربط المعرّفات الجديدة، وتتخطى المشروع الموجود مع ملحقاته وتعرض أعداد المستعاد والمتخطى. لا تتضمن مفاتيح API أو أوزان النماذج أو مسودات المحرر أو تاريخ `prompt_versions`.
+
+حذف المشروع معاملة تمسح المخرجات ونسخ الموجّهات والمحادثات والكتب المرتبطة. ترحيل 3→4 إضافي فقط، دون إعادة إنشاء الجداول القديمة أو destructive fallback.
 
 ## ذاكرة المشروع والمحادثات
 
@@ -43,6 +59,7 @@ CreateScreen (فكرة) → IdeaAnalyzer.analyze → SessionHolder.draft
 - **local.rules** (افتراضي): محرك قاعدي قواعد عربي — دون إنترنت.
 - **cloud.gemini**: Gemini 2.0 Flash (+Vision) — خلف بوابة `cloudGate()` ومفتاح مشفّر.
 - **cloud.openai_compat**: أي مزود متوافق (baseUrl + model قابلان للضبط) — نفس البوابة.
+- **cloud.anthropic**: واجهة Anthropic Messages ببث نصي ومفتاح مشفّر، خلف بوابة الموافقة نفسها.
 - `SessionHolder` يمرر حالة الجلسة بين الشاشات دون تمرير نصوص ضخمة في المسارات.
 
 ## الخصوصية
@@ -51,12 +68,12 @@ CreateScreen (فكرة) → IdeaAnalyzer.analyze → SessionHolder.draft
 - العناوين غير المشفّرة تُرفض في الإعدادات، و`network_security_config` يمنع النص الواضح إلا لتطوير محلي على localhost/10.0.2.2.
 - قاعدة المشاريع والمفاتيح المشفرة والمسودات مستثناة من النسخ الاحتياطي للنظام؛ النسخ الصريح JSON يبقى بيد المستخدم.
 - المفاتيح في EncryptedSharedPreferences (بديل InMemory عند فشل التهيئة).
-- تحليل الصور يرسل الصورة إلى Google فقط بعد الموافقة وإقرار «استلهام فقط».
+- تحليل الصور المحلي يستخدم ML Kit دون رفع؛ خيار Gemini يرسل الصورة إلى Google فقط بعد الموافقة وإقرار «استلهام فقط».
 
 ## الاختبار وCI
 
 - اختبارات JUnit4 لطبقة المجال (`app/src/test/...`) — تشمل الآن البحث العربي والتصفية وترميز المسودات والنسخ الاحتياطي.
-- GitHub Actions: `testDebugUnitTest` ثم `assembleDebug` ثم رفع APK كـ artifact.
+- GitHub Actions: `testDebugUnitTest` (بما فيها وحدتا common وcloud) ثم `assembleDebug` و`assembleRelease` ورفع APKs؛ تُرفع تقارير الاختبارات حتى عند الفشل.
 - سير عمل مستقل للبوابة (`gateway.yml`): `npm test` ثم بناء صورة Docker، عند تغيير `services/ai-gateway`.
 
 ## بناء الإصدار

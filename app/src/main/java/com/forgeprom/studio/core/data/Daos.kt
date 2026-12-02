@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -45,6 +46,59 @@ interface ProjectDao {
     /** نسخة واحدة لكل المشاريع — للنسخ الاحتياطي وكشف التكرار عند الاستعادة. */
     @Query("SELECT * FROM projects ORDER BY updatedAt DESC")
     suspend fun allOnce(): List<ProjectEntity>
+
+    @Query("DELETE FROM prompts WHERE projectId = :projectId")
+    suspend fun deleteProjectPrompts(projectId: Long)
+
+    @Query("DELETE FROM prompt_versions WHERE promptId IN (SELECT id FROM prompts WHERE projectId = :projectId)")
+    suspend fun deleteProjectPromptVersions(projectId: Long)
+
+    @Query("DELETE FROM analyses WHERE projectId = :projectId")
+    suspend fun deleteProjectAnalyses(projectId: Long)
+
+    @Query("DELETE FROM editor_files WHERE projectId = :projectId")
+    suspend fun deleteProjectEditorFiles(projectId: Long)
+
+    @Query("DELETE FROM image_analyses WHERE projectId = :projectId")
+    suspend fun deleteProjectImageAnalyses(projectId: Long)
+
+    @Query("DELETE FROM project_messages WHERE conversationId IN (SELECT id FROM project_conversations WHERE projectId = :projectId)")
+    suspend fun deleteProjectMessages(projectId: Long)
+
+    @Query("DELETE FROM project_conversations WHERE projectId = :projectId")
+    suspend fun deleteProjectConversations(projectId: Long)
+
+    /**
+     * Delete a project and every row owned by it in one transaction.
+     * Child tables intentionally have no FK migration; this keeps existing
+     * installs safe while avoiding orphaned prompts, messages, and books.
+     */
+    @Transaction
+    suspend fun deleteCompletely(projectId: Long) {
+        dbDeleteStoryParts(projectId)
+        dbDeleteStoryBooks(projectId)
+        deleteProjectPromptVersions(projectId)
+        deleteProjectMessages(projectId)
+        deleteProjectConversations(projectId)
+        deleteProjectAnalyses(projectId)
+        deleteProjectEditorFiles(projectId)
+        deleteProjectImageAnalyses(projectId)
+        deleteProjectPrompts(projectId)
+        delete(projectId)
+    }
+
+    @Query(
+        "DELETE FROM story_book_parts WHERE bookId IN (SELECT id FROM story_books " +
+            "WHERE projectId = :projectId OR promptId IN " +
+            "(SELECT id FROM prompts WHERE projectId = :projectId))"
+    )
+    suspend fun dbDeleteStoryParts(projectId: Long)
+
+    @Query(
+        "DELETE FROM story_books WHERE projectId = :projectId OR promptId IN " +
+            "(SELECT id FROM prompts WHERE projectId = :projectId)"
+    )
+    suspend fun dbDeleteStoryBooks(projectId: Long)
 }
 
 /** سجل الموجهات المحفوظة مع اسم المشروع لعرضها في مكتبة واحدة. */
@@ -161,6 +215,9 @@ interface ImageAnalysisDao {
 interface PromptVersionDao {
     @Query("SELECT * FROM prompt_versions WHERE promptId = :promptId ORDER BY createdAt DESC, id DESC LIMIT 20")
     fun recent(promptId: Long): Flow<List<PromptVersionEntity>>
+
+    @Query("SELECT * FROM prompt_versions WHERE promptId = :promptId ORDER BY createdAt DESC, id DESC LIMIT 20")
+    suspend fun recentOnce(promptId: Long): List<PromptVersionEntity>
 
     @Query("SELECT * FROM prompt_versions WHERE promptId = :promptId ORDER BY createdAt DESC, id DESC LIMIT 1")
     suspend fun latest(promptId: Long): PromptVersionEntity?

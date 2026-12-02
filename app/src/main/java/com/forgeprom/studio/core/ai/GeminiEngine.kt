@@ -4,6 +4,9 @@ import com.forgeprom.studio.core.security.ApiKeyStore
 import com.forgeprom.studio.core.settings.AppSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -48,30 +51,69 @@ class GeminiEngine(private val apiKeyStore: ApiKeyStore) : AiEngine {
             runCatching {
                 val key = apiKeyStore.geminiKey()
                 require(key.isNotBlank()) { "مفتاح Gemini غير مضبوط" }
-                val body = if (request.assistantSystemInstruction != null) {
-                    val contents = JSONArray()
-                    request.conversationHistory.takeLast(6).forEach { turn ->
-                        contents.put(JSONObject()
-                            .put("role", if (turn.role == "assistant") "model" else "user")
-                            .put("parts", JSONArray().put(JSONObject().put("text", turn.content))))
-                    }
-                    contents.put(JSONObject().put("role", "user").put(
-                        "parts", JSONArray().put(JSONObject().put("text", request.instruction))
-                    ))
-                    JSONObject()
-                        .put("systemInstruction", JSONObject().put(
-                            "parts", JSONArray().put(JSONObject().put("text", request.assistantSystemInstruction))
-                        ))
-                        .put("contents", contents)
-                } else {
-                    val promptText = buildSystemPrompt(request)
-                    JSONObject().put("contents", JSONArray().put(
-                        JSONObject().put("parts", JSONArray().put(JSONObject().put("text", promptText)))
-                    ))
-                }
+                val body = requestBody(request)
                 val response = execute(body, key)
                 extractText(response)
             }
+        }
+
+
+    override fun stream(request: GenerationRequest): Flow<GenerationEvent> = flow {
+        val key = apiKeyStore.geminiKey()
+        require(key.isNotBlank()) { "مفتاح Gemini غير مضبوط" }
+        val url = okhttp3.HttpUrl.Builder()
+            .scheme("https")
+            .host("generativelanguage.googleapis.com")
+            .addPathSegment("v1beta")
+            .addPathSegment("models")
+            .addPathSegment("$MODEL:streamGenerateContent")
+            .addQueryParameter("alt", "sse")
+            .build()
+        val httpRequest = Request.Builder()
+            .url(url)
+            .header("x-goog-api-key", key)
+            .header("Accept", "text/event-stream")
+            .post(requestBody(request).toString().toRequestBody(jsonMedia))
+            .build()
+        client.newCall(httpRequest).execute().use { resp ->
+            require(resp.isSuccessful) { "فشل Gemini (HTTP " + resp.code + ")" }
+            val source = requireNotNull(resp.body).source()
+            val full = StringBuilder()
+            while (!source.exhausted()) {
+                val line = source.readUtf8Line() ?: break
+                if (!line.startsWith("data:")) continue
+                val text = StreamingProtocol.geminiText(line.substring(5).trim())
+                if (text.isNotEmpty()) {
+                    full.append(text)
+                    emit(GenerationEvent.TextDelta(text))
+                }
+            }
+            require(full.isNotEmpty()) { "لم يُرجع Gemini نصاً." }
+            emit(GenerationEvent.Completed(full.toString()))
+        }
+    }.flowOn(Dispatchers.IO)
+
+    private fun requestBody(request: GenerationRequest): JSONObject =
+        if (request.assistantSystemInstruction != null) {
+            val contents = JSONArray()
+            request.conversationHistory.takeLast(6).forEach { turn ->
+                contents.put(JSONObject()
+                    .put("role", if (turn.role == "assistant") "model" else "user")
+                    .put("parts", JSONArray().put(JSONObject().put("text", turn.content))))
+            }
+            contents.put(JSONObject().put("role", "user").put(
+                "parts", JSONArray().put(JSONObject().put("text", request.instruction))
+            ))
+            JSONObject()
+                .put("systemInstruction", JSONObject().put(
+                    "parts", JSONArray().put(JSONObject().put("text", request.assistantSystemInstruction))
+                ))
+                .put("contents", contents)
+        } else {
+            val promptText = buildSystemPrompt(request)
+            JSONObject().put("contents", JSONArray().put(
+                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", promptText)))
+            ))
         }
 
     override suspend fun analyzeImage(bytes: ByteArray, mime: String, note: String): Result<ImageAnalysisResult> =

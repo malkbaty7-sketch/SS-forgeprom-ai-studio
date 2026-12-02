@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
@@ -29,7 +30,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -70,7 +70,8 @@ fun DashboardScreen(
     onProjects: () -> Unit,
     onImage: () -> Unit,
     onAbout: () -> Unit,
-    onPromptHistory: () -> Unit
+    onPromptHistory: () -> Unit,
+    onStoryBooks: () -> Unit
 ) {
     var retry by remember { mutableStateOf(0) }
     val source = remember(container) { container.db.activityDao().recent(10) }
@@ -134,6 +135,10 @@ fun DashboardScreen(
         OutlinedButton(onClick = onPromptHistory, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Outlined.History, contentDescription = null)
             Text("الموجهات السابقة المحفوظة", Modifier.padding(start = 8.dp))
+        }
+        OutlinedButton(onClick = onStoryBooks, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Outlined.MenuBook, contentDescription = null)
+            Text("مكتبة الكتب المحلية", Modifier.padding(start = 8.dp))
         }
 
         SectionCard("آخر النشاطات", icon = Icons.Outlined.History) {

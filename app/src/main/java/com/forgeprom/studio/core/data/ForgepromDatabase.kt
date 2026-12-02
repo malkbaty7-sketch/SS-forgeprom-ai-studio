@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
- * قاعدة البيانات المحلية — Room، الإصدار 3.
- * v2 أضاف سجل الإصدارات؛ v3 يضيف محادثات المشروع ورسائلها.
+ * قاعدة البيانات المحلية — Room، الإصدار 4.
+ * v2 أضاف سجل الإصدارات؛ v3 أضاف محادثات المشروع؛ v4 يضيف الكتب وأجزاءها.
  */
 @Database(
     entities = [
@@ -21,9 +21,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ImageAnalysisEntity::class,
         PromptVersionEntity::class,
         ProjectConversationEntity::class,
-        ProjectMessageEntity::class
+        ProjectMessageEntity::class,
+        StoryBookEntity::class,
+        StoryBookPartEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class ForgepromDatabase : RoomDatabase() {
@@ -36,6 +38,7 @@ abstract class ForgepromDatabase : RoomDatabase() {
     abstract fun promptVersionDao(): PromptVersionDao
     abstract fun projectConversationDao(): ProjectConversationDao
     abstract fun projectMessageDao(): ProjectMessageDao
+    abstract fun storyBookDao(): StoryBookDao
 
     companion object {
 
@@ -73,9 +76,35 @@ abstract class ForgepromDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v4 adds independent story books. The migration is additive and
+         * preserves every project/prompt/conversation row.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                STORY_BOOK_MIGRATION_STATEMENTS.forEach { db.execSQL(it) }
+            }
+        }
+
+        internal val STORY_BOOK_MIGRATION_STATEMENTS = listOf(
+            "CREATE TABLE IF NOT EXISTS `story_books` (" +
+                "`id` TEXT NOT NULL, `projectId` INTEGER NOT NULL, " +
+                "`promptId` INTEGER NOT NULL, `title` TEXT NOT NULL, " +
+                "`sourceName` TEXT NOT NULL, `sourceType` TEXT NOT NULL, " +
+                "`partCount` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            "CREATE INDEX IF NOT EXISTS `index_story_books_projectId_promptId` ON `story_books` (`projectId`, `promptId`)",
+            "CREATE INDEX IF NOT EXISTS `index_story_books_updatedAt` ON `story_books` (`updatedAt`)",
+            "CREATE TABLE IF NOT EXISTS `story_book_parts` (" +
+                "`bookId` TEXT NOT NULL, `partIndex` INTEGER NOT NULL, " +
+                "`content` TEXT NOT NULL, PRIMARY KEY(`bookId`, `partIndex`), " +
+                "FOREIGN KEY(`bookId`) REFERENCES `story_books`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+            "CREATE INDEX IF NOT EXISTS `index_story_book_parts_bookId` ON `story_book_parts` (`bookId`)"
+        )
+
         fun build(context: Context): ForgepromDatabase =
             Room.databaseBuilder(context, ForgepromDatabase::class.java, "forgeprom.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
     }

@@ -7,12 +7,141 @@ package com.forgeprom.studio.core.backup
  * للاختبار على JVM دون Android. يدعم هذا التطبيق الكائنات والمصفوفات
  * والنصوص والأرقام والمنطق وnull، مع حد للعمق ورسائل خطأ صريحة.
  */
+class JsonSizeLimitException(message: String) : IllegalArgumentException(message)
+
 object SimpleJson {
 
     private const val MAX_DEPTH = 64
 
     fun stringify(value: Any?): String =
         StringBuilder(512).also { out -> writeValue(out, value, 0) }.toString()
+
+    /** UTF-8 size of the exact text, without allocating an encoded byte array. */
+    fun utf8Length(value: CharSequence): Long {
+        var bytes = 0L
+        var i = 0
+        while (i < value.length) {
+            val ch = value[i]
+            when {
+                ch.code <= 0x7F -> bytes += 1
+                ch.code <= 0x7FF -> bytes += 2
+                ch.isHighSurrogate() && i + 1 < value.length && value[i + 1].isLowSurrogate() -> {
+                    bytes += 4
+                    i++
+                }
+                else -> bytes += 3
+            }
+            i++
+        }
+        return bytes
+    }
+
+    /**
+     * Serialize with a hard UTF-8 byte ceiling. The complete backup is never
+     * materialized before the caller can enforce the file limit.
+     */
+    fun stringifyLimited(value: Any?, maxBytes: Int): String {
+        require(maxBytes >= 0) { "Invalid JSON size limit" }
+        val out = BoundedAppendable(maxBytes)
+        writeValue(out, value, 0)
+        out.finish()
+        return out.toString()
+    }
+
+    /** Byte-accurate bounded writer; handles surrogate pairs split across appends. */
+    private class BoundedAppendable(private val maxBytes: Int) : Appendable {
+        private val out = StringBuilder(minOf(512, maxBytes))
+        private var bytes = 0L
+        private var pendingHighSurrogate = false
+
+        private fun check(extra: Int) {
+            if (bytes + extra > maxBytes) {
+                throw JsonSizeLimitException("JSON exceeds $maxBytes UTF-8 bytes")
+            }
+            bytes += extra
+        }
+
+        private fun account(text: CharSequence) {
+            if (text.isEmpty()) return
+            var i = 0
+            if (pendingHighSurrogate) {
+                if (text.isNotEmpty() && text[0].isLowSurrogate()) {
+                    check(4)
+                    i = 1
+                } else {
+                    check(3)
+                }
+                pendingHighSurrogate = false
+            }
+            while (i < text.length) {
+                val ch = text[i]
+                when {
+                    ch.code <= 0x7F -> check(1)
+                    ch.code <= 0x7FF -> check(2)
+                    ch.isHighSurrogate() -> {
+                        if (i + 1 < text.length) {
+                            if (text[i + 1].isLowSurrogate()) {
+                                check(4)
+                                i++
+                            } else {
+                                check(3)
+                            }
+                        } else {
+                            // The low surrogate may arrive in the next append.
+                            pendingHighSurrogate = true
+                        }
+                    }
+                    else -> check(3)
+                }
+                i++
+            }
+        }
+
+        private fun account(ch: Char) {
+            if (pendingHighSurrogate) {
+                pendingHighSurrogate = false
+                if (ch.isLowSurrogate()) {
+                    check(4)
+                    return
+                }
+                check(3)
+                // The current non-surrogate code unit still needs accounting.
+            }
+            when {
+                ch.code <= 0x7F -> check(1)
+                ch.code <= 0x7FF -> check(2)
+                ch.isHighSurrogate() -> pendingHighSurrogate = true
+                else -> check(3)
+            }
+        }
+
+        fun finish() {
+            if (pendingHighSurrogate) check(3)
+            pendingHighSurrogate = false
+        }
+
+        override fun append(csq: CharSequence?): Appendable {
+            val text = csq ?: "null"
+            account(text)
+            out.append(text)
+            return this
+        }
+
+        override fun append(csq: CharSequence?, start: Int, end: Int): Appendable {
+            val text = (csq ?: "null").subSequence(start, end)
+            account(text)
+            out.append(text)
+            return this
+        }
+
+        override fun append(c: Char): Appendable {
+            account(c)
+            out.append(c)
+            return this
+        }
+
+        override fun toString(): String = out.toString()
+    }
 
     fun parse(text: String): Any? {
         val parser = Parser(text)
@@ -22,7 +151,7 @@ object SimpleJson {
         return value
     }
 
-    private fun writeValue(out: StringBuilder, value: Any?, depth: Int) {
+    private fun writeValue(out: Appendable, value: Any?, depth: Int) {
         require(depth <= MAX_DEPTH) { "JSON nested too deeply" }
         when (value) {
             null -> out.append("null")
@@ -59,16 +188,16 @@ object SimpleJson {
         }
     }
 
-    private fun writeNumber(out: StringBuilder, value: Double) {
+    private fun writeNumber(out: Appendable, value: Double) {
         require(!value.isNaN() && !value.isInfinite()) { "Invalid JSON number" }
         if (value == Math.floor(value) && Math.abs(value) < 9.2e18) {
-            out.append(value.toLong())
+            out.append(value.toLong().toString())
         } else {
             out.append(value.toString())
         }
     }
 
-    private fun writeString(out: StringBuilder, value: String) {
+    private fun writeString(out: Appendable, value: String) {
         out.append('"')
         for (ch in value) {
             when (ch) {

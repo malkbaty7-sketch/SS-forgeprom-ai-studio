@@ -1,9 +1,9 @@
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { generate } from './provider.mjs';
+import { generate, generateStream } from './provider.mjs';
 import { BillingError } from './billing.mjs';
 import { webQuery } from './web-search.mjs';
-import { meteredGeneration } from './usage.mjs';
+import { meteredGeneration, tokenCounts } from './usage.mjs';
 
 const REQUEST_ID = /^[A-Za-z0-9._-]{1,128}$/;
 
@@ -156,9 +156,13 @@ export function createGateway({
         } catch { return send(res, 503, { error: 'Story index or embedding provider unavailable' }); }
       }
       const messages = body?.messages;
-      if (body?.stream || !Array.isArray(messages) || messages.length < 1 || messages.length > 8 ||
+      const streaming = body?.stream === true;
+      if (!Array.isArray(messages) || messages.length < 1 || messages.length > 8 ||
           !messages.every(m => m && ['system', 'user', 'assistant'].includes(m.role) && typeof m.content === 'string')) {
-        return send(res, 400, { error: 'Expected non-streaming text messages' });
+        return send(res, 400, { error: 'Expected text messages' });
+      }
+      if (streaming && enqueue) {
+        return send(res, 400, { error: 'Streaming cannot be queued' });
       }
       if (enqueue) {
         try {
@@ -168,6 +172,42 @@ export function createGateway({
       }
       metrics.accepted++;
       const start = Date.now();
+      if (streaming) {
+        // SSE is forwarded only after authentication and quota checks. The
+        // gateway never logs content and never buffers the full response.
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-store',
+          Connection: 'keep-alive',
+          'X-Accel-Buffering': 'no'
+        });
+        let usageFrame = null;
+        try {
+          await generateStream(messages, async text => {
+            if (res.destroyed) return;
+            res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`);
+          }, process.env, frame => { usageFrame = frame; });
+          if (!res.destroyed) res.write('data: [DONE]\n\n');
+          metrics.completed++;
+          res.end();
+          // Stream usage is recorded after the client got the full answer; a
+          // missing/invalid usage frame must never break the response.
+          if (usage && tokenCounts(usageFrame)) {
+            try { await usage.record(account.key, openAiModel, usageFrame); }
+            catch { console.error('Could not record streaming usage'); }
+          }
+        } catch {
+          metrics.upstreamFailures++;
+          log({ level: 'warn', event: 'upstream_failure', requestId });
+          if (!res.destroyed) {
+            res.write(`data: ${JSON.stringify({ error: 'Generation provider unavailable' })}\n\n`);
+            res.end();
+          }
+        } finally {
+          metrics.upstreamLatencyMs += Date.now() - start;
+        }
+        return;
+      }
       try {
         const response = usage
           ? await meteredGeneration(generate, usage, account.key, openAiModel, messages)

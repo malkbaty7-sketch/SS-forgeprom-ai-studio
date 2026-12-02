@@ -59,6 +59,14 @@ import com.forgeprom.studio.ui.screens.ProjectConversationsScreen
 import com.forgeprom.studio.ui.screens.ProjectsScreen
 import com.forgeprom.studio.ui.screens.ResultScreen
 import com.forgeprom.studio.ui.screens.SettingsScreen
+import com.forgeprom.studio.ui.screens.StoryBooksScreen
+import com.forgeprom.studio.ui.state.GenerationViewModel
+import com.forgeprom.studio.ui.state.ProjectsViewModel
+import com.forgeprom.studio.ui.state.EditorViewModel
+import com.forgeprom.studio.ui.state.ConversationsViewModel
+import com.forgeprom.studio.ui.state.ProjectChatViewModel
+import com.forgeprom.studio.ui.state.StoryBooksViewModel
+import com.forgeprom.studio.ui.state.appViewModel
 
 private data class Tab(
     val route: String,
@@ -79,6 +87,14 @@ private val tabs = listOf(
 @Composable
 fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
     val nav: NavHostController = rememberNavController()
+    // The generation workflow spans create → analysis → result and therefore
+    // shares one ViewModel at the navigation graph owner scope.
+    val generationViewModel: GenerationViewModel = appViewModel(container)
+    val projectsViewModel: ProjectsViewModel = appViewModel(container)
+    val editorViewModel: EditorViewModel = appViewModel(container)
+    val conversationsViewModel: ConversationsViewModel = appViewModel(container)
+    val projectChatViewModel: ProjectChatViewModel = appViewModel(container)
+    val storyBooksViewModel: StoryBooksViewModel = appViewModel(container)
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     fun select(route: String) {
@@ -100,6 +116,7 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
         Destinations.BACKUP -> "النسخ الاحتياطي"
         Destinations.ABOUT -> "حول التطبيق"
         Destinations.PROMPT_LIBRARY -> "الموجهات السابقة"
+        Destinations.STORY_BOOKS -> "مكتبة الكتب"
         else -> null
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -192,29 +209,49 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                                 onProjects = { nav.navigate(Destinations.PROJECTS) },
                                 onImage = { nav.navigate(Destinations.IMAGE) },
                                 onAbout = { nav.navigate(Destinations.ABOUT) },
-                                onPromptHistory = { nav.navigate(Destinations.PROMPT_LIBRARY) }
+                                onPromptHistory = { nav.navigate(Destinations.PROMPT_LIBRARY) },
+                                onStoryBooks = { nav.navigate(Destinations.STORY_BOOKS) }
                             )
                         }
                         composable(Destinations.CREATE) {
-                            CreateScreen(container = container, onAnalyzed = { nav.navigate(Destinations.ANALYSIS) })
+                            CreateScreen(
+                                container = container,
+                                viewModel = generationViewModel,
+                                onAnalyzed = { nav.navigate(Destinations.ANALYSIS) }
+                            )
                         }
                         composable(Destinations.ANALYSIS) {
-                            AnalysisScreen(container = container, onApproved = { nav.navigate(Destinations.RESULT) })
+                            AnalysisScreen(
+                                container = container,
+                                viewModel = generationViewModel,
+                                onApproved = { nav.navigate(Destinations.RESULT) }
+                            )
                         }
                         composable(Destinations.RESULT) {
                             ResultScreen(container = container, onSaved = { id -> nav.navigate(Destinations.projectDetail(id)) })
                         }
                         composable(Destinations.IMAGE) {
-                            ImageScreen(container = container, onUseAnalysis = { nav.navigate(Destinations.ANALYSIS) })
+                            ImageScreen(
+                                container = container,
+                                generationViewModel = generationViewModel,
+                                onUseAnalysis = { nav.navigate(Destinations.ANALYSIS) }
+                            )
                         }
                         composable(Destinations.PROJECTS) {
-                            ProjectsScreen(container = container, onOpen = { id -> nav.navigate(Destinations.projectDetail(id)) })
+                            ProjectsScreen(
+                                container = container,
+                                viewModel = projectsViewModel,
+                                onOpen = { id -> nav.navigate(Destinations.projectDetail(id)) }
+                            )
                         }
                         composable(Destinations.PROMPT_LIBRARY) {
                             PromptLibraryScreen(
                                 container = container,
                                 onOpenPrompt = { id -> nav.navigate(Destinations.editor(id)) }
                             )
+                        }
+                        composable(Destinations.STORY_BOOKS) {
+                            StoryBooksScreen(container = container, viewModel = storyBooksViewModel)
                         }
                         composable(Destinations.PROJECT_DETAIL) { entry ->
                             val id = entry.arguments?.getString("id")?.toLongOrNull() ?: 0L
@@ -229,6 +266,7 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                             val projectId = entry.arguments?.getString("projectId")?.toLongOrNull() ?: 0L
                             ProjectConversationsScreen(
                                 container = container,
+                                viewModel = conversationsViewModel,
                                 projectId = projectId,
                                 onOpenConversation = { id -> nav.navigate(Destinations.projectChat(id)) }
                             )
@@ -237,6 +275,7 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                             val conversationId = entry.arguments?.getString("conversationId")?.toLongOrNull() ?: 0L
                             ProjectChatScreen(
                                 container = container,
+                                viewModel = projectChatViewModel,
                                 conversationId = conversationId,
                                 onOpenModels = { nav.navigate(Destinations.MODELS) },
                                 onOpenSettings = { nav.navigate(Destinations.SETTINGS) }
@@ -244,7 +283,12 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                         }
                         composable(Destinations.EDITOR) { entry ->
                             val promptId = entry.arguments?.getString("promptId")?.toLongOrNull() ?: 0L
-                            EditorScreen(container = container, promptId = promptId, onDone = { nav.popBackStack() })
+                            EditorScreen(
+                                container = container,
+                                viewModel = editorViewModel,
+                                promptId = promptId,
+                                onDone = { nav.popBackStack() }
+                            )
                         }
                         composable(Destinations.MODELS) { ModelsScreen(container = container) }
                         composable(Destinations.SETTINGS) {
