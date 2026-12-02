@@ -46,7 +46,7 @@ class MigrationPreservationTest {
 
                 val tables = db.openHelper.writableDatabase.query(
                     "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('story_books','story_book_parts')",
-                    null
+                    emptyArray<Any?>()
                 ).use { cursor ->
                     buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
                 }
