@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.forgeprom.studio.core.AppContainer
 import com.forgeprom.studio.core.ai.GenerationRequest
+import com.forgeprom.studio.core.ai.generationContext
 import com.forgeprom.studio.core.common.UiState
 import com.forgeprom.studio.domain.AnalysisDraft
 import com.forgeprom.studio.domain.Critique
