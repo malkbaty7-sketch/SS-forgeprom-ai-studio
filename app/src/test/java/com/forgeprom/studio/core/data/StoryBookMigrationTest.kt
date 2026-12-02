@@ -11,6 +11,9 @@ class StoryBookMigrationTest {
         assertTrue(statements.any { it.contains("CREATE TABLE IF NOT EXISTS `story_books`") })
         assertTrue(statements.any { it.contains("CREATE TABLE IF NOT EXISTS `story_book_parts`") })
         assertTrue(statements.all { it.startsWith("CREATE TABLE") || it.startsWith("CREATE INDEX") })
-        assertTrue(statements.none { it.contains("DROP") || it.contains("DELETE") || it.contains("ALTER") })
+        // ON DELETE CASCADE is a foreign-key declaration, not data deletion.
+        val destructiveStatement = Regex("^(DROP|DELETE|ALTER|TRUNCATE)\\b", RegexOption.IGNORE_CASE)
+        assertTrue(statements.none { destructiveStatement.containsMatchIn(it.trimStart()) })
+        assertTrue(statements.any { it.contains("ON DELETE CASCADE") })
     }
 }

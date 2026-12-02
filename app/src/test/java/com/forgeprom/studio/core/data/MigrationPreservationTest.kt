@@ -50,7 +50,7 @@ class MigrationPreservationTest {
                 ).use { cursor ->
                     buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
                 }
-                assertEquals(listOf("story_books", "story_book_parts"), tables.sorted())
+                assertEquals(listOf("story_book_parts", "story_books"), tables.sorted())
 
                 val book = db.storyBookDao().run { insertBook(book()); insertParts(parts()); byId("book-1") }
                 assertEquals(1, book?.partCount ?: 0)

@@ -16,7 +16,7 @@ object StoryContext {
         "من", "في", "على", "الى", "عن", "مع", "هذا", "هذه", "ذلك", "التي", "الذي",
         "كان", "كانت", "بعد", "قبل", "ثم", "لكن", "او", "ان", "لا", "ما", "كل",
         "the", "and", "for", "with", "that", "this", "from", "was", "were"
-    )
+    ).map(ArabicSearch::normalize).toSet()
 
     data class RankedPassage(
         val sourceIndex: Int,
