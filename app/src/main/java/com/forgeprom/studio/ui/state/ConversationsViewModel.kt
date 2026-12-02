@@ -6,6 +6,7 @@ import com.forgeprom.studio.core.AppContainer
 import com.forgeprom.studio.core.common.UiState
 import com.forgeprom.studio.core.data.ProjectConversationEntity
 import com.forgeprom.studio.core.data.ProjectMessageEntity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
