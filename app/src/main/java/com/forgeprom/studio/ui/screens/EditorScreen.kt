@@ -460,7 +460,9 @@ internal fun SmartEditDialog(
                 onClick = {
                     busy = true
                     error = null
-                    scope.launch {
+                    kotlinx.coroutines.CoroutineScope(
+                        kotlinx.coroutines.Dispatchers.Main.immediate
+                    ).launch {
                         try {
                             val settings = container.engines.cloudGate().getOrNull()
                             if (settings == null) {

@@ -88,7 +88,8 @@ class AnthropicEngine(private val apiKeyStore: ApiKeyStore) : AiEngine {
         val key = apiKeyStore.anthropicKey()
         require(key.isNotBlank()) { "مفتاح Anthropic غير مضبوط" }
         val base = apiKeyStore.anthropicBaseUrl().trim().trimEnd('/')
-        require(EndpointPolicy.isAllowed(base)) { EndpointPolicy.validateBaseUrl(base) }
+        val endpointError = EndpointPolicy.validateBaseUrl(base)
+        require(endpointError == null) { endpointError ?: "عنوان Anthropic غير صالح" }
         val request = Request.Builder()
             .url("$base/v1/messages")
             .header("x-api-key", key)
