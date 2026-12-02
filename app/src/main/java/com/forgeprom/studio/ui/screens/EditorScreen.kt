@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.forgeprom.studio.core.AppContainer
 import com.forgeprom.studio.core.backup.PromptFile
 import com.forgeprom.studio.core.backup.PromptFileData
@@ -460,9 +461,7 @@ internal fun SmartEditDialog(
                 onClick = {
                     busy = true
                     error = null
-                    kotlinx.coroutines.CoroutineScope(
-                        kotlinx.coroutines.Dispatchers.Main.immediate
-                    ).launch {
+                    scope.launch {
                         try {
                             val settings = container.engines.cloudGate().getOrNull()
                             if (settings == null) {
