@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
- * قاعدة البيانات المحلية — Room، الإصدار 3.
- * v2 أضاف سجل الإصدارات؛ v3 يضيف محادثات المشروع ورسائلها.
+ * قاعدة البيانات المحلية — Room، الإصدار 4.
+ * v2 أضاف سجل الإصدارات؛ v3 أضاف محادثات المشروع؛ v4 يضيف الكتب وأجزاءها.
  */
 @Database(
     entities = [
