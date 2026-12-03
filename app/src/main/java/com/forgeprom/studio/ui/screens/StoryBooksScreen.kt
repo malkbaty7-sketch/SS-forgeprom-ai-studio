@@ -55,6 +55,7 @@ fun StoryBooksScreen(container: AppContainer, viewModel: StoryBooksViewModel) {
     var title by remember { mutableStateOf("") }
     var renaming by remember { mutableStateOf<StoryBookEntity?>(null) }
     var deleting by remember { mutableStateOf<StoryBookEntity?>(null) }
+    var bibleBook by remember { mutableStateOf<StoryBookEntity?>(null) }
 
     LaunchedEffect(state.message, state.error) {
         if (state.message != null || state.error != null) {
@@ -116,12 +117,100 @@ fun StoryBooksScreen(container: AppContainer, viewModel: StoryBooksViewModel) {
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { viewModel.openBook(book) }) { LocalizedText("فتح") }
+                        OutlinedButton(onClick = { bibleBook = book }) { LocalizedText("مرجع القصة") }
                         OutlinedButton(onClick = { renaming = book }) { LocalizedText("تسمية") }
                         OutlinedButton(onClick = { deleting = book }) { LocalizedText("حذف") }
                     }
                 }
             }
         } }
+    }
+
+    bibleBook?.let { book ->
+        val loaded = remember(book.id) { container.storyBibles.load(book.id) }
+        var charsText by remember(book.id) {
+            mutableStateOf(loaded.characters.joinToString("\n") { "${it.name} | ${it.role} | ${it.traits}" })
+        }
+        var locsText by remember(book.id) {
+            mutableStateOf(loaded.locations.joinToString("\n") { "${it.name} | ${it.description}" })
+        }
+        var timelineText by remember(book.id) {
+            mutableStateOf(loaded.timeline.sortedBy { it.order }.joinToString("\n") { it.summary })
+        }
+        var rulesText by remember(book.id) { mutableStateOf(loaded.rules) }
+        AlertDialog(
+            onDismissRequest = { bibleBook = null },
+            title = { LocalizedText("مرجع القصة (Story Bible): ${book.title}") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = charsText,
+                        onValueChange = { charsText = it },
+                        label = { LocalizedText("الشخصيات (الاسم | الدور | السمات)") },
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = locsText,
+                        onValueChange = { locsText = it },
+                        label = { LocalizedText("الأماكن (المكان | الوصف)") },
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = timelineText,
+                        onValueChange = { timelineText = it },
+                        label = { LocalizedText("الخط الزمني (حدث في كل سطر)") },
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = rulesText,
+                        onValueChange = { rulesText = it },
+                        label = { LocalizedText("قواعد عالم القصة") },
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val chars = charsText.lines().map { it.trim() }.filter { it.isNotBlank() }.map { line ->
+                        val parts = line.split("|").map { it.trim() }
+                        com.forgeprom.studio.core.story.StoryCharacter(
+                            name = parts.getOrElse(0) { line },
+                            role = parts.getOrElse(1) { "" },
+                            traits = parts.getOrElse(2) { "" }
+                        )
+                    }
+                    val locs = locsText.lines().map { it.trim() }.filter { it.isNotBlank() }.map { line ->
+                        val parts = line.split("|").map { it.trim() }
+                        com.forgeprom.studio.core.story.StoryLocation(
+                            name = parts.getOrElse(0) { line },
+                            description = parts.getOrElse(1) { "" }
+                        )
+                    }
+                    val events = timelineText.lines().map { it.trim() }.filter { it.isNotBlank() }
+                        .mapIndexed { idx, summary ->
+                            com.forgeprom.studio.core.story.StoryTimelineEvent(order = idx + 1, summary = summary)
+                        }
+                    container.storyBibles.save(
+                        com.forgeprom.studio.core.story.StoryBible(
+                            scopeKey = book.id,
+                            characters = chars,
+                            locations = locs,
+                            timeline = events,
+                            rules = rulesText.trim()
+                        )
+                    )
+                    bibleBook = null
+                }) { LocalizedText("حفظ") }
+            },
+            dismissButton = { TextButton(onClick = { bibleBook = null }) { LocalizedText("إلغاء") } }
+        )
     }
 
     pendingUri?.let { uri ->

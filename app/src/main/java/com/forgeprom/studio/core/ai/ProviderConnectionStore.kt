@@ -9,13 +9,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Task categories for optional per-task connection routing. */
+enum class ProviderTaskType(val key: String, val labelAr: String) {
+    CODE("code", "البرمجة"),
+    ARABIC("arabic", "الكتابة العربية"),
+    ANALYSIS("analysis", "التحليل"),
+    LONG_CONTEXT("long_context", "السياق الطويل")
+}
+
 /** Persistent snapshot of Provider Hub settings and connections. */
 data class ProviderHubState(
     val connections: List<ProviderConnection> = emptyList(),
     val chatSelectionMode: ChatSelectionMode = ChatSelectionMode.MANUAL,
     val routingPolicy: ProviderRoutingPolicy = ProviderRoutingPolicy.FREE_ONLY,
     val selectedConnectionId: String = "",
-    val selectedModelId: String = ""
+    val selectedModelId: String = "",
+    val taskConnections: Map<String, String> = emptyMap()
 )
 
 /**
@@ -40,6 +49,7 @@ class ProviderConnectionStore internal constructor(
         private const val KEY_ROUTING_POLICY = "routing_policy"
         private const val KEY_SELECTED_CONN = "selected_connection_id"
         private const val KEY_SELECTED_MODEL = "selected_model_id"
+        private const val KEY_TASK_CONNECTIONS = "task_connections_json"
         private const val KEY_LEGACY_MIGRATED = "legacy_migrated_v1"
 
         const val LEGACY_OPENAI_ID = "legacy-openai"
@@ -147,12 +157,14 @@ class ProviderConnectionStore internal constructor(
             ?: ProviderRoutingPolicy.FREE_ONLY
         val selectedId = prefs.getString(KEY_SELECTED_CONN, "") ?: ""
         val selectedModel = prefs.getString(KEY_SELECTED_MODEL, "") ?: ""
+        val taskMap = parseTaskMap(prefs.getString(KEY_TASK_CONNECTIONS, null))
         return ProviderHubState(
             connections = connections,
             chatSelectionMode = mode,
             routingPolicy = policy,
             selectedConnectionId = selectedId,
-            selectedModelId = selectedModel
+            selectedModelId = selectedModel,
+            taskConnections = taskMap
         )
     }
 
@@ -280,6 +292,37 @@ class ProviderConnectionStore internal constructor(
             selectedConnectionId = connectionId,
             selectedModelId = modelId
         )
+    }
+
+    /** Assigns a preferred connection for a specific task type (blank clears override). */
+    fun setTaskConnection(task: ProviderTaskType, connectionId: String) {
+        val updated = _state.value.taskConnections.toMutableMap()
+        if (connectionId.isBlank()) updated.remove(task.key) else updated[task.key] = connectionId
+        val obj = JSONObject()
+        updated.forEach { (k, v) -> obj.put(k, v) }
+        prefs.edit().putString(KEY_TASK_CONNECTIONS, obj.toString()).apply()
+        _state.value = _state.value.copy(taskConnections = updated)
+    }
+
+    /** Resolves the enabled connection for a task, falling back to null if unset or disabled. */
+    fun connectionForTask(task: ProviderTaskType): ProviderConnection? {
+        val id = _state.value.taskConnections[task.key] ?: return null
+        return getConnection(id)?.takeIf { it.enabled }
+    }
+
+    private fun parseTaskMap(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            buildMap {
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = obj.optString(k, "")
+                    if (v.isNotBlank()) put(k, v)
+                }
+            }
+        }.getOrDefault(emptyMap())
     }
 
     /**
