@@ -69,6 +69,7 @@ import java.util.Locale
 fun ProvidersScreen(container: AppContainer) {
     val hubState by container.providerConnections.state.collectAsState()
     val metricsMap by container.providerMetrics.metrics.collectAsState()
+    val dailyUsageMap by container.dailyUsage.usage.collectAsState()
     val scope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
@@ -202,6 +203,8 @@ fun ProvidersScreen(container: AppContainer) {
                 ProviderConnectionCard(
                     connection = conn,
                     metrics = metricsMap[conn.id],
+                    dailyUsage = dailyUsageMap[conn.id],
+                    onSetDailyLimit = { limit -> container.dailyUsage.setDailyTokenLimit(conn.id, limit) },
                     index = idx,
                     total = hubState.connections.size,
                     isTesting = testingId == conn.id,
@@ -346,6 +349,8 @@ fun ProvidersScreen(container: AppContainer) {
 private fun ProviderConnectionCard(
     connection: ProviderConnection,
     metrics: com.forgeprom.studio.core.ai.ProviderMetrics?,
+    dailyUsage: com.forgeprom.studio.core.ai.DailyProviderUsage?,
+    onSetDailyLimit: (Long) -> Unit,
     index: Int,
     total: Int,
     isTesting: Boolean,
@@ -398,6 +403,31 @@ private fun ProviderConnectionCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            val usedToday = dailyUsage?.estimatedTokensToday ?: 0L
+            val reqsToday = dailyUsage?.requestsToday ?: 0
+            val dailyLimit = dailyUsage?.dailyTokenLimit ?: 0L
+            val overBudget = dailyUsage?.isOverBudget == true
+            val limitLabel = when {
+                dailyLimit <= 0L -> "بلا حد"
+                dailyLimit >= 1000L -> "${dailyLimit / 1000L}K"
+                else -> "$dailyLimit"
+            }
+            Text(
+                "اليوم: $reqsToday طلب · ~$usedToday توكن · الحد اليومي: $limitLabel" +
+                    if (overBudget) " (تجاوز الحد)" else "",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (overBudget) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            ActionGroup {
+                listOf(0L to "بلا حد", 50_000L to "50K/يوم", 200_000L to "200K/يوم").forEach { (lim, lbl) ->
+                    FilterChip(
+                        selected = dailyLimit == lim,
+                        onClick = { onSetDailyLimit(lim) },
+                        label = { Text(lbl) }
+                    )
+                }
+            }
 
             if (connection.lastError.isNotBlank()) {
                 Text(
