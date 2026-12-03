@@ -19,13 +19,16 @@ import com.forgeprom.studio.core.ai.LocalRulesEngine
 import com.forgeprom.studio.core.ai.OpenAiCompatEngine
 import com.forgeprom.studio.core.ai.ProviderConnectionStore
 import com.forgeprom.studio.core.ai.ProviderConnector
+import com.forgeprom.studio.core.ai.ProviderMetricsStore
 import com.forgeprom.studio.core.backup.BackupRepository
 import com.forgeprom.studio.core.data.ForgepromDatabase
 import com.forgeprom.studio.core.editor.DraftStore
 import com.forgeprom.studio.core.jobs.PendingSceneStore
 import com.forgeprom.studio.core.security.ApiKeyStore
 import com.forgeprom.studio.core.security.LocalAuthStore
+import com.forgeprom.studio.core.story.StoryBibleStore
 import com.forgeprom.studio.core.story.StoryBookRepository
+import com.forgeprom.studio.core.settings.CustomTemplateStore
 import com.forgeprom.studio.core.settings.SettingsStore
 import com.forgeprom.studio.domain.AnalysisDraft
 import com.forgeprom.studio.domain.CritiqueData
@@ -64,11 +67,15 @@ class AppContainer(context: Context) {
     val apiKeys: ApiKeyStore = ApiKeyStore(context)
     val providerConnections: ProviderConnectionStore = ProviderConnectionStore(context, apiKeys)
     val providerConnector: ProviderConnector = ProviderConnector()
+    val providerMetrics: ProviderMetricsStore = ProviderMetricsStore(context)
     val continuityStore: ContinuityStore = ContinuityStore(context)
+    val customTemplates: CustomTemplateStore = CustomTemplateStore(context)
+    val storyBibles: StoryBibleStore = StoryBibleStore(context)
     val autoAssistant: AutoAssistantOrchestrator = AutoAssistantOrchestrator(
         connectionStore = providerConnections,
         apiKeyStore = apiKeys,
-        transport = providerConnector
+        transport = providerConnector,
+        metricsStore = providerMetrics
     )
     val auth: LocalAuthStore = LocalAuthStore(context)
     val drafts: DraftStore = DraftStore(context)

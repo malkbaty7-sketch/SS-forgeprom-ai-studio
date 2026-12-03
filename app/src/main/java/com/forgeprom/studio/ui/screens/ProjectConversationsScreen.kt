@@ -204,6 +204,7 @@ fun ProjectChatScreen(
     val hubState by container.providerConnections.state.collectAsState()
     var draft by remember(conversationId) { mutableStateOf("") }
     var showCloudNotice by remember(conversationId) { mutableStateOf(false) }
+    var showContinuityDialog by remember(conversationId) { mutableStateOf(false) }
     val lazyState = rememberLazyListState()
 
     LaunchedEffect(conversationId) { viewModel.load(conversationId) }
@@ -251,7 +252,10 @@ fun ProjectChatScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
-                TextButton(onClick = { showCloudNotice = true }) { LocalizedText("كيف تُستخدم بيانات المشروع؟") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { showCloudNotice = true }) { LocalizedText("كيف تُستخدم بيانات المشروع؟") }
+                    TextButton(onClick = { showContinuityDialog = true }) { Text("ذاكرة المتابعة") }
+                }
             }
         }
 
@@ -300,6 +304,16 @@ fun ProjectChatScreen(
                                     message.content,
                                     style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content)
                                 )
+                                if (!isUser) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(onClick = { viewModel.pinDecision(message.content.take(200)) }) {
+                                            Text("تثبيت كقرار", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        TextButton(onClick = { viewModel.saveReplyAsPrompt(message.content) }) {
+                                            Text("حفظ كموجّه", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -384,14 +398,52 @@ fun ProjectChatScreen(
             }
         }
 
-        if (state.busy) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(modifier = Modifier.height(18.dp), strokeWidth = 2.dp)
-                LocalizedText(
-                    "جارٍ إعداد الرد مع سياق المشروع…",
-                    modifier = Modifier.padding(start = 10.dp),
-                    style = MaterialTheme.typography.bodySmall
+        state.actionFeedback?.let { msg ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(msg, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = viewModel::clearActionFeedback) { Text("حسناً") }
+                }
+            }
+        }
+
+        if (state.busy && state.streamingText.isNotBlank()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+            ) {
+                Text(
+                    state.streamingText,
+                    modifier = Modifier.padding(10.dp),
+                    style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content)
                 )
+            }
+        }
+
+        if (state.busy) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.height(18.dp), strokeWidth = 2.dp)
+                    LocalizedText(
+                        "جارٍ إعداد الرد مع سياق المشروع…",
+                        modifier = Modifier.padding(start = 10.dp),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                OutlinedButton(onClick = viewModel::stopGeneration) {
+                    Text("إيقاف")
+                }
             }
         }
         state.error?.let { message ->
@@ -464,6 +516,58 @@ fun ProjectChatScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showCloudNotice = false }) { LocalizedText("حسناً") }
+            }
+        )
+    }
+    if (showContinuityDialog) {
+        val currentCont = state.continuity
+        var goalText by remember(currentCont) { mutableStateOf(currentCont?.goal.orEmpty()) }
+        var constraintsText by remember(currentCont) {
+            mutableStateOf(currentCont?.constraints.orEmpty().joinToString("\n"))
+        }
+        var decisionsText by remember(currentCont) {
+            mutableStateOf(currentCont?.decisions.orEmpty().joinToString("\n"))
+        }
+        AlertDialog(
+            onDismissRequest = { showContinuityDialog = false },
+            title = { Text("ذاكرة المتابعة والقرارات") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = goalText,
+                        onValueChange = { goalText = it },
+                        label = { Text("الهدف الحالي") },
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = constraintsText,
+                        onValueChange = { constraintsText = it },
+                        label = { Text("القيود (سطر لكل قيد)") },
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = decisionsText,
+                        onValueChange = { decisionsText = it },
+                        label = { Text("القرارات المعتمدة (سطر لكل قرار)") },
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.updateContinuity(
+                        goal = goalText,
+                        constraints = constraintsText.lines(),
+                        decisions = decisionsText.lines()
+                    )
+                    showContinuityDialog = false
+                }) { Text("حفظ") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showContinuityDialog = false }) { Text("إلغاء") }
             }
         )
     }

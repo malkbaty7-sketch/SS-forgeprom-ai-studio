@@ -41,9 +41,12 @@ class ProjectChatViewModel(private val container: AppContainer) : ViewModel() {
         val retryMessageId: Long? = null,
         val activeModelLabel: String = "",
         val failoverNotice: String? = null,
+        val streamingText: String = "",
         val partialDraft: String = "",
         val partialFailedConnectionId: String? = null,
-        val partialHasAlternative: Boolean = false
+        val partialHasAlternative: Boolean = false,
+        val continuity: ContinuitySnapshot? = null,
+        val actionFeedback: String? = null
     )
 
     private var lastGenerationRequest: GenerationRequest? = null
@@ -83,7 +86,16 @@ class ProjectChatViewModel(private val container: AppContainer) : ViewModel() {
                     _state.value = State(missing = true)
                     return@launch
                 }
-                _state.value = State(conversation = conversation, project = project, title = conversation.title)
+                val initialContinuity = withContext(Dispatchers.IO) {
+                    container.continuityStore.load(id)
+                }
+                _state.value = State(
+                    conversation = conversation,
+                    project = project,
+                    title = conversation.title,
+                    continuity = initialContinuity,
+                    partialDraft = initialContinuity?.partialDraft.orEmpty()
+                )
                 messageJob?.cancel()
                 messageJob = viewModelScope.launch {
                     container.db.projectMessageDao().forConversation(id)
@@ -174,6 +186,97 @@ class ProjectChatViewModel(private val container: AppContainer) : ViewModel() {
         _state.value = _state.value.copy(error = null)
     }
 
+    fun clearActionFeedback() {
+        _state.value = _state.value.copy(actionFeedback = null)
+    }
+
+    /** Stops an in-flight generation and preserves any partial streamed text. */
+    fun stopGeneration() {
+        val current = _state.value
+        if (!current.busy) return
+        responseJob?.cancel()
+        val partial = current.streamingText.trim()
+        if (partial.isNotBlank()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                container.continuityStore.savePartialDraft(
+                    conversationId,
+                    partial,
+                    current.activeModelLabel
+                )
+            }
+        }
+        _state.value = current.copy(
+            busy = false,
+            streamingText = "",
+            partialDraft = partial.ifBlank { current.partialDraft },
+            partialHasAlternative = container.autoAssistant.eligibleAutoCandidates().isNotEmpty(),
+            actionFeedback = if (partial.isNotBlank()) "تم إيقاف التوليد وحفظ النص الجزئي." else "تم إيقاف التوليد."
+        )
+    }
+
+    /** Pins a message or excerpt as an approved decision in continuity memory. */
+    fun pinDecision(decisionText: String) {
+        val clean = decisionText.trim().take(240)
+        if (clean.isBlank()) return
+        viewModelScope.launch {
+            val updated = withContext(Dispatchers.IO) {
+                val base = container.continuityStore.load(conversationId)
+                    ?: ContinuitySnapshot(conversationId = conversationId)
+                val merged = (base.decisions + clean).distinct().takeLast(12)
+                base.copy(decisions = merged, updatedAt = System.currentTimeMillis()).also {
+                    container.continuityStore.save(it)
+                }
+            }
+            _state.value = _state.value.copy(
+                continuity = updated,
+                actionFeedback = "تم تثبيت القرار في ذاكرة المتابعة."
+            )
+        }
+    }
+
+    /** Updates continuity goal, constraints, and decisions manually from the editor dialog. */
+    fun updateContinuity(goal: String, constraints: List<String>, decisions: List<String>) {
+        viewModelScope.launch {
+            val updated = withContext(Dispatchers.IO) {
+                val base = container.continuityStore.load(conversationId)
+                    ?: ContinuitySnapshot(conversationId = conversationId)
+                base.copy(
+                    goal = goal.trim(),
+                    constraints = constraints.map { it.trim() }.filter { it.isNotBlank() },
+                    decisions = decisions.map { it.trim() }.filter { it.isNotBlank() },
+                    updatedAt = System.currentTimeMillis()
+                ).also { container.continuityStore.save(it) }
+            }
+            _state.value = _state.value.copy(
+                continuity = updated,
+                actionFeedback = "تم تحديث ذاكرة المتابعة."
+            )
+        }
+    }
+
+    /** Saves an assistant reply directly as a reusable prompt inside the current project. */
+    fun saveReplyAsPrompt(replyText: String) {
+        val project = _state.value.project ?: return
+        val clean = replyText.trim()
+        if (clean.isBlank()) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val title = clean.lineSequence().firstOrNull()?.trim()?.take(60)?.ifBlank { "موجّه من المحادثة" }
+                    ?: "موجّه من المحادثة"
+                container.db.promptDao().insert(
+                    com.forgeprom.studio.core.data.PromptEntity(
+                        projectId = project.id,
+                        title = title,
+                        content = clean,
+                        goal = _state.value.title,
+                        tech = ""
+                    )
+                )
+            }
+            _state.value = _state.value.copy(actionFeedback = "تم حفظ الرد كموجّه داخل المشروع.")
+        }
+    }
+
     override fun onCleared() {
         loadJob?.cancel()
         messageJob?.cancel()
@@ -248,8 +351,11 @@ class ProjectChatViewModel(private val container: AppContainer) : ViewModel() {
                     val outcome = container.autoAssistant.execute(
                         request = genRequest,
                         continuity = continuity,
+                        onProgressDelta = { delta ->
+                            _state.value = _state.value.copy(streamingText = _state.value.streamingText + delta)
+                        },
                         onFailoverNotice = { notice ->
-                            _state.value = _state.value.copy(failoverNotice = notice)
+                            _state.value = _state.value.copy(failoverNotice = notice, streamingText = "")
                         }
                     )
                     when (outcome) {
@@ -258,6 +364,7 @@ class ProjectChatViewModel(private val container: AppContainer) : ViewModel() {
                             persistAssistantReply(outcome.text, message.content, label, continuity)
                             _state.value = _state.value.copy(
                                 busy = false,
+                                streamingText = "",
                                 activeModelLabel = label,
                                 failoverNotice = outcome.failoverNoticeAr,
                                 partialDraft = "",

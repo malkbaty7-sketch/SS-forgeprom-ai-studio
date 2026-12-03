@@ -282,6 +282,51 @@ class ProviderConnectionStore internal constructor(
         )
     }
 
+    /**
+     * Exports connection metadata and routing policy as JSON WITHOUT any API keys
+     * or masked key hints, safe for sharing or transferring between devices.
+     */
+    fun exportConnectionsJsonWithoutKeys(): String {
+        val sanitized = _state.value.connections.map {
+            it.copy(
+                maskedKeyHint = "",
+                health = ConnectionHealth.UNTESTED,
+                lastCheckedAt = 0L,
+                lastError = ""
+            )
+        }
+        val root = JSONObject()
+            .put("version", 1)
+            .put("routingPolicy", _state.value.routingPolicy.name)
+            .put("connections", JSONArray(serializeConnections(sanitized)))
+        return root.toString(2)
+    }
+
+    /**
+     * Imports connections from a key-free JSON export, skipping invalid URLs
+     * and preserving any existing keys for matching connection IDs.
+     * Returns the number of imported/updated connections.
+     */
+    fun importConnectionsJson(rawJson: String): Result<Int> = runCatching {
+        val root = JSONObject(rawJson)
+        val policyName = root.optString("routingPolicy", "")
+        if (policyName.isNotBlank()) {
+            runCatching { ProviderRoutingPolicy.valueOf(policyName) }
+                .getOrNull()?.let { setRoutingPolicy(it) }
+        }
+        val arr = root.optJSONArray("connections")
+            ?: throw IllegalArgumentException("ملف الاستيراد لا يحتوي قائمة اتصالات صالحة.")
+        val parsed = parseConnections(arr.toString())
+        var count = 0
+        parsed.forEach { conn ->
+            if (conn.name.isNotBlank() && com.forgeprom.studio.domain.EndpointPolicy.isAllowed(conn.baseUrl)) {
+                upsert(conn.copy(maskedKeyHint = ""), newApiKey = null)
+                count++
+            }
+        }
+        count
+    }
+
     private fun serializeConnections(list: List<ProviderConnection>): String {
         val arr = JSONArray()
         list.forEach { c ->
