@@ -41,8 +41,9 @@ import kotlinx.coroutines.launch
  * R5 — مركز المحركات: الحالة الصادقة + المحرك الافتراضي لكل مهمة.
  */
 @Composable
-fun ModelsScreen(container: AppContainer) {
+fun ModelsScreen(container: AppContainer, onOpenProviders: () -> Unit = {}) {
     val settings by container.settings.settings.collectAsState(initial = AppSettings())
+    val hubState by container.providerConnections.state.collectAsState()
     val scope = rememberCoroutineScope()
     var statuses by remember { mutableStateOf<List<EngineStatus>?>(null) }
     var statusError by remember { mutableStateOf(false) }
@@ -91,6 +92,22 @@ fun ModelsScreen(container: AppContainer) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         ScreenHeading("المحركات", icon = Icons.Outlined.Memory)
+
+        SectionCard("مزوّدو الذكاء الاصطناعي والمساعد التلقائي") {
+            val enabledCount = hubState.connections.count { it.enabled }
+            Text(
+                "اربط عدة مزوّدين (OpenRouter، Gemini، Groq، Anthropic، أو نقاط نهاية مخصّصة)، احفظ مفاتيحك مشفّرة، وحدّد أولويات التبديل التلقائي.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                "الاتصالات المحفوظة: ${hubState.connections.size} (مفعّل: $enabledCount) · السياسة: ${hubState.routingPolicy.labelAr}",
+                style = MaterialTheme.typography.labelMedium
+            )
+            OutlinedButton(onClick = onOpenProviders) {
+                Text("إدارة مزوّدي الذكاء الاصطناعي")
+            }
+        }
 
         if (statusError) ScreenNotice("تعذّر قراءة حالة المحركات.", action = "إعادة المحاولة") { modelRevision++ }
         else if (statuses == null) ScreenNotice("جارٍ قراءة حالة المحركات…", loading = true)

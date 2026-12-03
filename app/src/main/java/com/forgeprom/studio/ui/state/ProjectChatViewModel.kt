@@ -3,8 +3,12 @@ package com.forgeprom.studio.ui.state
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.forgeprom.studio.core.AppContainer
+import com.forgeprom.studio.core.ai.ChatSelectionMode
+import com.forgeprom.studio.core.ai.ContinuityPacketBuilder
+import com.forgeprom.studio.core.ai.ContinuitySnapshot
 import com.forgeprom.studio.core.ai.ConversationTurn
 import com.forgeprom.studio.core.ai.GenerationRequest
+import com.forgeprom.studio.core.ai.OrchestratorResult
 import com.forgeprom.studio.core.ai.ProjectContextBuilder
 import com.forgeprom.studio.core.common.UiState
 import com.forgeprom.studio.core.data.ProjectConversationEntity
@@ -34,8 +38,16 @@ class ProjectChatViewModel(private val container: AppContainer) : ViewModel() {
         val title: String = "محادثة جديدة",
         val busy: Boolean = false,
         val error: String? = null,
-        val retryMessageId: Long? = null
+        val retryMessageId: Long? = null,
+        val activeModelLabel: String = "",
+        val failoverNotice: String? = null,
+        val partialDraft: String = "",
+        val partialFailedConnectionId: String? = null,
+        val partialHasAlternative: Boolean = false
     )
+
+    private var lastGenerationRequest: GenerationRequest? = null
+    private var lastUserMessageText: String = ""
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
@@ -173,12 +185,26 @@ class ProjectChatViewModel(private val container: AppContainer) : ViewModel() {
         val state = _state.value
         val project = state.project ?: return
         if (state.busy) return
-        _state.value = state.copy(busy = true, error = null, retryMessageId = null)
+        _state.value = state.copy(
+            busy = true,
+            error = null,
+            retryMessageId = null,
+            failoverNotice = null,
+            partialDraft = "",
+            partialFailedConnectionId = null,
+            partialHasAlternative = false
+        )
         responseJob?.cancel()
         responseJob = viewModelScope.launch {
             try {
+                val hubState = container.providerConnections.state.value
+                val useProviderHub = hubState.connections.isNotEmpty() && (
+                    hubState.chatSelectionMode == ChatSelectionMode.AUTO ||
+                        hubState.selectedConnectionId.isNotBlank()
+                    )
+
                 val engine = container.engines.defaultForTask("general")
-                val compact = engine.id == "local.neural"
+                val compact = !useProviderHub && engine.id == "local.neural"
                 val historyLimit = if (compact) 4 else 6
                 val history = currentMessages.filter { it.id != message.id }.takeLast(historyLimit)
                 val normalized = if (history.firstOrNull()?.role == "assistant") history.drop(1) else history
@@ -195,29 +221,88 @@ class ProjectChatViewModel(private val container: AppContainer) : ViewModel() {
                     appendLine("\n--- ذاكرة المشروع المشتركة ---")
                     append(context.ifBlank { "لم تُحفظ بعد معلومات أو مخرجات أخرى لهذا المشروع." })
                 }
-                if (!engine.isLocal) container.engines.cloudGate().getOrThrow()
-                val result = engine.generate(
-                    GenerationRequest(
-                        instruction = message.content,
-                        goal = "محادثة مستمرة حول المشروع",
-                        tech = "",
-                        assistantSystemInstruction = system,
-                        conversationHistory = previousTurns
-                    )
-                ).getOrThrow().trim()
-                check(result.isNotBlank()) { "لم ينتج المحرك رداً." }
-                withContext(Dispatchers.IO) {
-                    container.db.projectMessageDao().insert(
-                        ProjectMessageEntity(conversationId = conversationId, role = "assistant", content = result)
-                    )
-                    val current = _state.value.conversation
-                    if (current != null) {
-                        container.db.projectConversationDao().update(
-                            current.copy(title = _state.value.title, updatedAt = System.currentTimeMillis())
-                        )
+
+                val genRequest = GenerationRequest(
+                    instruction = message.content,
+                    goal = "محادثة مستمرة حول المشروع",
+                    tech = "",
+                    assistantSystemInstruction = system,
+                    conversationHistory = previousTurns
+                )
+                lastGenerationRequest = genRequest
+                lastUserMessageText = message.content
+
+                if (useProviderHub) {
+                    val needsCloudConsent = when (hubState.chatSelectionMode) {
+                        ChatSelectionMode.AUTO -> container.autoAssistant.eligibleAutoCandidates()
+                            .any { !isLocalEndpoint(it.baseUrl) }
+                        ChatSelectionMode.MANUAL -> container.providerConnections
+                            .getConnection(hubState.selectedConnectionId)
+                            ?.let { !isLocalEndpoint(it.baseUrl) } ?: true
                     }
+                    if (needsCloudConsent) container.engines.cloudGate().getOrThrow()
+
+                    val continuity = withContext(Dispatchers.IO) {
+                        container.continuityStore.load(conversationId)
+                    }
+                    val outcome = container.autoAssistant.execute(
+                        request = genRequest,
+                        continuity = continuity,
+                        onFailoverNotice = { notice ->
+                            _state.value = _state.value.copy(failoverNotice = notice)
+                        }
+                    )
+                    when (outcome) {
+                        is OrchestratorResult.Success -> {
+                            val label = "${outcome.connectionName} · ${outcome.model}"
+                            persistAssistantReply(outcome.text, message.content, label, continuity)
+                            _state.value = _state.value.copy(
+                                busy = false,
+                                activeModelLabel = label,
+                                failoverNotice = outcome.failoverNoticeAr,
+                                partialDraft = "",
+                                partialFailedConnectionId = null,
+                                partialHasAlternative = false
+                            )
+                        }
+                        is OrchestratorResult.PartialInterrupted -> {
+                            withContext(Dispatchers.IO) {
+                                container.continuityStore.savePartialDraft(
+                                    conversationId,
+                                    outcome.partialText,
+                                    outcome.failedModelLabel
+                                )
+                            }
+                            _state.value = _state.value.copy(
+                                busy = false,
+                                error = outcome.errorMessageAr,
+                                partialDraft = outcome.partialText,
+                                partialFailedConnectionId = outcome.failedConnectionId,
+                                partialHasAlternative = outcome.hasAlternative,
+                                retryMessageId = message.id
+                            )
+                        }
+                        is OrchestratorResult.Failure -> {
+                            _state.value = _state.value.copy(
+                                busy = false,
+                                error = outcome.messageAr,
+                                retryMessageId = message.id
+                            )
+                        }
+                    }
+                } else {
+                    if (!engine.isLocal) container.engines.cloudGate().getOrThrow()
+                    val result = engine.generate(genRequest).getOrThrow().trim()
+                    check(result.isNotBlank()) { "لم ينتج المحرك رداً." }
+                    val continuity = withContext(Dispatchers.IO) {
+                        container.continuityStore.load(conversationId)
+                    }
+                    persistAssistantReply(result, message.content, engine.label, continuity)
+                    _state.value = _state.value.copy(
+                        busy = false,
+                        activeModelLabel = engine.label
+                    )
                 }
-                _state.value = _state.value.copy(busy = false)
             } catch (e: CancellationException) {
                 _state.value = _state.value.copy(busy = false)
                 throw e
@@ -230,6 +315,122 @@ class ProjectChatViewModel(private val container: AppContainer) : ViewModel() {
                 )
             }
         }
+    }
+
+    /**
+     * Continues an interrupted partial response using the next eligible alternative model,
+     * preserving the partial text without duplicating or losing context.
+     */
+    fun resumePartialWithAlternative() {
+        val state = _state.value
+        val failedId = state.partialFailedConnectionId ?: return
+        val request = lastGenerationRequest ?: return
+        val partial = state.partialDraft
+        if (state.busy || partial.isBlank()) return
+        _state.value = state.copy(
+            busy = true,
+            error = null,
+            failoverNotice = com.forgeprom.studio.core.ai.AutoAssistantOrchestrator.FAILOVER_NOTICE_AR
+        )
+        responseJob?.cancel()
+        responseJob = viewModelScope.launch {
+            try {
+                container.engines.cloudGate().getOrThrow()
+                val snapshot = withContext(Dispatchers.IO) {
+                    container.continuityStore.load(conversationId)
+                        ?: ContinuitySnapshot(conversationId = conversationId, partialDraft = partial)
+                }.copy(partialDraft = partial)
+                val outcome = container.autoAssistant.resumeWithAlternative(
+                    originalRequest = request,
+                    continuity = snapshot,
+                    failedConnectionId = failedId
+                )
+                when (outcome) {
+                    is OrchestratorResult.Success -> {
+                        val merged = "$partial\n${outcome.text}".trim()
+                        val label = "${outcome.connectionName} · ${outcome.model}"
+                        persistAssistantReply(merged, lastUserMessageText, label, snapshot)
+                        withContext(Dispatchers.IO) {
+                            container.continuityStore.clearPartialDraft(conversationId)
+                        }
+                        _state.value = _state.value.copy(
+                            busy = false,
+                            activeModelLabel = label,
+                            failoverNotice = outcome.failoverNoticeAr,
+                            partialDraft = "",
+                            partialFailedConnectionId = null,
+                            partialHasAlternative = false,
+                            retryMessageId = null
+                        )
+                    }
+                    is OrchestratorResult.PartialInterrupted -> {
+                        val mergedPartial = "$partial\n${outcome.partialText}".trim()
+                        withContext(Dispatchers.IO) {
+                            container.continuityStore.savePartialDraft(
+                                conversationId,
+                                mergedPartial,
+                                outcome.failedModelLabel
+                            )
+                        }
+                        _state.value = _state.value.copy(
+                            busy = false,
+                            error = outcome.errorMessageAr,
+                            partialDraft = mergedPartial,
+                            partialFailedConnectionId = outcome.failedConnectionId,
+                            partialHasAlternative = outcome.hasAlternative
+                        )
+                    }
+                    is OrchestratorResult.Failure -> {
+                        _state.value = _state.value.copy(
+                            busy = false,
+                            error = outcome.messageAr
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                _state.value = _state.value.copy(busy = false)
+                throw e
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(
+                    busy = false,
+                    error = e.message?.takeIf { it.isNotBlank() } ?: "تعذّرت المتابعة بنموذج بديل."
+                )
+            }
+        }
+    }
+
+    private suspend fun persistAssistantReply(
+        reply: String,
+        userText: String,
+        modelLabel: String,
+        existingContinuity: ContinuitySnapshot?
+    ) {
+        withContext(Dispatchers.IO) {
+            container.db.projectMessageDao().insert(
+                ProjectMessageEntity(conversationId = conversationId, role = "assistant", content = reply)
+            )
+            val current = _state.value.conversation
+            if (current != null) {
+                container.db.projectConversationDao().update(
+                    current.copy(title = _state.value.title, updatedAt = System.currentTimeMillis())
+                )
+            }
+            val updatedSnapshot = ContinuityPacketBuilder.updateFromTurn(
+                existing = existingContinuity,
+                conversationId = conversationId,
+                userMessage = userText,
+                assistantReply = reply,
+                modelLabel = modelLabel
+            )
+            container.continuityStore.save(updatedSnapshot)
+        }
+    }
+
+    private fun isLocalEndpoint(baseUrl: String): Boolean {
+        val lower = baseUrl.trim().lowercase()
+        return lower.startsWith("http://127.0.0.1") ||
+            lower.startsWith("http://localhost") ||
+            lower.startsWith("http://10.0.2.2")
     }
 
     private suspend fun buildProjectContext(project: ProjectEntity, compact: Boolean): String {

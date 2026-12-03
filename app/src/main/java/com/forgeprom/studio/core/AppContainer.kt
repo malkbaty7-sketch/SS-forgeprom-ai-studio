@@ -11,10 +11,14 @@ import com.forgeprom.studio.cloud.QuotaGateway
 import com.forgeprom.studio.cloud.SyncTransport
 import com.forgeprom.studio.core.ai.AiEngineManager
 import com.forgeprom.studio.core.ai.AnthropicEngine
+import com.forgeprom.studio.core.ai.AutoAssistantOrchestrator
+import com.forgeprom.studio.core.ai.ContinuityStore
 import com.forgeprom.studio.core.ai.GeminiEngine
 import com.forgeprom.studio.core.ai.LocalNeuralEngine
 import com.forgeprom.studio.core.ai.LocalRulesEngine
 import com.forgeprom.studio.core.ai.OpenAiCompatEngine
+import com.forgeprom.studio.core.ai.ProviderConnectionStore
+import com.forgeprom.studio.core.ai.ProviderConnector
 import com.forgeprom.studio.core.backup.BackupRepository
 import com.forgeprom.studio.core.data.ForgepromDatabase
 import com.forgeprom.studio.core.editor.DraftStore
@@ -58,6 +62,14 @@ class AppContainer(context: Context) {
 
     val settings: SettingsStore = SettingsStore(context)
     val apiKeys: ApiKeyStore = ApiKeyStore(context)
+    val providerConnections: ProviderConnectionStore = ProviderConnectionStore(context, apiKeys)
+    val providerConnector: ProviderConnector = ProviderConnector()
+    val continuityStore: ContinuityStore = ContinuityStore(context)
+    val autoAssistant: AutoAssistantOrchestrator = AutoAssistantOrchestrator(
+        connectionStore = providerConnections,
+        apiKeyStore = apiKeys,
+        transport = providerConnector
+    )
     val auth: LocalAuthStore = LocalAuthStore(context)
     val drafts: DraftStore = DraftStore(context)
     val backups: BackupRepository = BackupRepository(db)

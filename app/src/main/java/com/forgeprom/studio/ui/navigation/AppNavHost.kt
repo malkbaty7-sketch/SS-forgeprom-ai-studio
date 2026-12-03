@@ -57,6 +57,7 @@ import com.forgeprom.studio.ui.screens.PromptLibraryScreen
 import com.forgeprom.studio.ui.screens.ProjectChatScreen
 import com.forgeprom.studio.ui.screens.ProjectConversationsScreen
 import com.forgeprom.studio.ui.screens.ProjectsScreen
+import com.forgeprom.studio.ui.screens.ProvidersScreen
 import com.forgeprom.studio.ui.screens.ResultScreen
 import com.forgeprom.studio.ui.screens.SettingsScreen
 import com.forgeprom.studio.ui.screens.StoryBooksScreen
@@ -117,6 +118,7 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
         Destinations.ABOUT -> "حول التطبيق"
         Destinations.PROMPT_LIBRARY -> "الموجهات السابقة"
         Destinations.STORY_BOOKS -> "مكتبة الكتب"
+        Destinations.PROVIDERS -> "مزوّدو الذكاء الاصطناعي"
         else -> null
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -290,7 +292,13 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                                 onDone = { nav.popBackStack() }
                             )
                         }
-                        composable(Destinations.MODELS) { ModelsScreen(container = container) }
+                        composable(Destinations.MODELS) {
+                            ModelsScreen(
+                                container = container,
+                                onOpenProviders = { nav.navigate(Destinations.PROVIDERS) }
+                            )
+                        }
+                        composable(Destinations.PROVIDERS) { ProvidersScreen(container = container) }
                         composable(Destinations.SETTINGS) {
                             SettingsScreen(
                                 container = container,
