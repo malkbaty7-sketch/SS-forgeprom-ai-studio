@@ -98,6 +98,7 @@ fun ProjectDetailScreen(
     var editMemory by remember(projectId) { mutableStateOf(false) }
     var memoryText by remember(projectId) { mutableStateOf(project.description) }
     var memoryError by remember(projectId) { mutableStateOf<String?>(null) }
+    var searchQuery by remember(projectId) { mutableStateOf("") }
     var savingMemory by remember(projectId) { mutableStateOf(false) }
 
     LazyColumn(
@@ -138,6 +139,52 @@ fun ProjectDetailScreen(
             return@LazyColumn
         }
         val (prompts, analyses) = lists
+        val searchHits = if (searchQuery.isBlank()) emptyList()
+        else com.forgeprom.studio.domain.ProjectUnifiedSearch.search(
+            query = searchQuery,
+            prompts = prompts,
+            analyses = analyses,
+            files = emptyList(),
+            messages = emptyList()
+        )
+
+        item {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                label = { Text("بحث موحّد داخل المشروع (موجّهات وتحليلات)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (searchQuery.isNotBlank()) {
+            if (searchHits.isEmpty()) {
+                item {
+                    Text("لا توجد نتائج مطابقة للبحث.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                items(searchHits, key = { "hit-${it.kind}-${it.targetId}" }) { hit ->
+                    Card(
+                        onClick = {
+                            if (hit.kind == com.forgeprom.studio.domain.ProjectSearchKind.PROMPT) {
+                                onOpenEditor(hit.targetId)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("${hit.kind.labelAr}: ${hit.title}", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                hit.snippet,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         item { Text("الموجهات (" + prompts.size + ")", style = MaterialTheme.typography.titleMedium) }
         if (prompts.isEmpty()) {

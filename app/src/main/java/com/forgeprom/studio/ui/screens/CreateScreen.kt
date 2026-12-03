@@ -11,11 +11,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +58,9 @@ fun CreateScreen(
     var idea by remember { mutableStateOf("") }
     var goal by remember { mutableStateOf("غير متأكد") }
     var tech by remember { mutableStateOf("اقترح لي") }
+    val customTemplates by container.customTemplates.templates.collectAsState()
+    var showSaveTemplate by remember { mutableStateOf(false) }
+    var templateTitle by remember { mutableStateOf("") }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -88,6 +95,70 @@ fun CreateScreen(
                     )
                 }
             }
+        }
+
+        SectionCard("قوالبي المخصّصة", icon = Icons.Outlined.AutoAwesome) {
+            if (customTemplates.isEmpty()) {
+                Text(
+                    "احفظ أفكارك المتكررة كقوالب مخصّصة تدعم متغيرات مثل {{التقنية}}.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                ActionGroup {
+                    customTemplates.forEach { tpl ->
+                        FilterChip(
+                            selected = idea == tpl.body,
+                            onClick = {
+                                idea = com.forgeprom.studio.core.settings.CustomTemplateStore.render(
+                                    tpl.body,
+                                    mapOf("التقنية" to tech, "الهدف" to goal)
+                                )
+                            },
+                            label = { Text(tpl.title) }
+                        )
+                    }
+                }
+            }
+            OutlinedButton(
+                enabled = idea.isNotBlank(),
+                onClick = {
+                    templateTitle = idea.lineSequence().firstOrNull()?.trim()?.take(30).orEmpty()
+                    showSaveTemplate = true
+                }
+            ) { Text("حفظ النص الحالي كقالب") }
+        }
+
+        if (showSaveTemplate) {
+            AlertDialog(
+                onDismissRequest = { showSaveTemplate = false },
+                title = { Text("حفظ قالب مخصّص") },
+                text = {
+                    OutlinedTextField(
+                        value = templateTitle,
+                        onValueChange = { templateTitle = it },
+                        label = { Text("عنوان القالب") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        if (templateTitle.isNotBlank() && idea.isNotBlank()) {
+                            container.customTemplates.upsert(
+                                com.forgeprom.studio.core.settings.CustomPromptTemplate(
+                                    title = templateTitle.trim(),
+                                    body = idea.trim()
+                                )
+                            )
+                            showSaveTemplate = false
+                        }
+                    }) { Text("حفظ") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showSaveTemplate = false }) { Text("إلغاء") }
+                }
+            )
         }
 
         SectionCard("نوع الطلب", icon = Icons.Outlined.Category) {

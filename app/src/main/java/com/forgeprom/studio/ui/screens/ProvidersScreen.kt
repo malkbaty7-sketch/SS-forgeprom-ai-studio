@@ -166,6 +166,33 @@ fun ProvidersScreen(container: AppContainer) {
             }
         }
 
+        if (hubState.connections.any { it.enabled }) {
+            SectionCard("تخصيص التوجيه حسب نوع المهمة (اختياري)") {
+                val enabledConns = hubState.connections.filter { it.enabled }
+                com.forgeprom.studio.core.ai.ProviderTaskType.entries.forEach { task ->
+                    val assignedId = hubState.taskConnections[task.key].orEmpty()
+                    Text(task.labelAr, style = MaterialTheme.typography.labelMedium)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        FilterChip(
+                            selected = assignedId.isBlank(),
+                            onClick = { container.providerConnections.setTaskConnection(task, "") },
+                            label = { Text("تلقائي") }
+                        )
+                        enabledConns.forEach { conn ->
+                            FilterChip(
+                                selected = assignedId == conn.id,
+                                onClick = { container.providerConnections.setTaskConnection(task, conn.id) },
+                                label = { Text(conn.name) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         if (hubState.connections.isEmpty()) {
             EmptyState(
                 text = "لا توجد اتصالات محفوظة بعد. أضف مزوّداً معروفاً مثل OpenRouter أو Google AI Studio أو Groq، أو أضف نقطة نهاية مخصّصة متوافقة مع OpenAI أو Gemini أو Anthropic."

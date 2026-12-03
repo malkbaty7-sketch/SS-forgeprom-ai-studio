@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -74,6 +75,8 @@ fun DashboardScreen(
     onStoryBooks: () -> Unit
 ) {
     var retry by remember { mutableStateOf(0) }
+    val hubState by container.providerConnections.state.collectAsState()
+    val metricsMap by container.providerMetrics.metrics.collectAsState()
     val source = remember(container) { container.db.activityDao().recent(10) }
     val load by observeScreenData(source, retry)
     val stats by produceState(DashboardStats(), container, retry) {
@@ -96,6 +99,26 @@ fun DashboardScreen(
             subtitle = "مساحة عملك الذكية لبناء أفكارك.",
             icon = Icons.Outlined.AutoAwesome
         )
+
+        if (hubState.connections.isNotEmpty()) {
+            val enabledCount = hubState.connections.count { it.enabled }
+            val topReliable = hubState.connections
+                .mapNotNull { conn -> metricsMap[conn.id]?.takeIf { it.totalCalls > 0 }?.let { conn to it } }
+                .maxByOrNull { it.second.successRatePercent }
+            SectionCard("ملخص مركز المزوّدين") {
+                Text(
+                    "الاتصالات المفعّلة: $enabledCount من ${hubState.connections.size} · السياسة: ${hubState.routingPolicy.labelAr}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                if (topReliable != null) {
+                    Text(
+                        "الأعلى موثوقية: ${topReliable.first.name} (${topReliable.second.successRatePercent}% · ${topReliable.second.avgLatencyMs}ms)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
 
         WelcomeHeroCard(
             title = "من الفكرة إلى خطة تنفيذ واضحة",
