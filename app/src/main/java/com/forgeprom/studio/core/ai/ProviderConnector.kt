@@ -204,7 +204,7 @@ class ProviderConnector(
                 val payload = line.substring(5).trim()
                 if (payload == "[DONE]") break
                 val delta = when (connection.protocol) {
-                    ProviderProtocol.OPENAI_COMPAT -> StreamingProtocol.openAiDelta(payload)
+                    ProviderProtocol.OPENAI_COMPAT -> StreamingProtocol.openAiText(payload)
                     ProviderProtocol.GEMINI -> StreamingProtocol.geminiText(payload)
                     ProviderProtocol.ANTHROPIC -> StreamingProtocol.anthropicText(payload)
                 }

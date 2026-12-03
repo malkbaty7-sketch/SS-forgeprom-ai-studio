@@ -149,8 +149,7 @@ fun ProvidersScreen(container: AppContainer) {
 
         if (hubState.connections.isEmpty()) {
             EmptyState(
-                title = "لا توجد اتصالات محفوظة بعد",
-                body = "أضف مزوّداً معروفاً مثل OpenRouter أو Google AI Studio أو Groq، أو أضف نقطة نهاية مخصّصة متوافقة مع OpenAI أو Gemini أو Anthropic."
+                text = "لا توجد اتصالات محفوظة بعد. أضف مزوّداً معروفاً مثل OpenRouter أو Google AI Studio أو Groq، أو أضف نقطة نهاية مخصّصة متوافقة مع OpenAI أو Gemini أو Anthropic."
             )
         } else {
             hubState.connections.forEachIndexed { idx, conn ->

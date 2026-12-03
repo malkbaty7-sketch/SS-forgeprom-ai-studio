@@ -304,7 +304,7 @@ class AutoAssistantOrchestrator(
                         onProgressDelta?.invoke(event.text)
                     }
                     is GenerationEvent.Completed -> {
-                        completedText = event.fullText
+                        completedText = event.text
                     }
                 }
             }
