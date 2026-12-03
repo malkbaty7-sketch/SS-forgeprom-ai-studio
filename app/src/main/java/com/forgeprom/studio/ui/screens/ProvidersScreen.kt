@@ -419,7 +419,7 @@ private fun ProviderConnectionCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = if (overBudget) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
             )
-            ActionGroup {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(0L to "بلا حد", 50_000L to "50K/يوم", 200_000L to "200K/يوم").forEach { (lim, lbl) ->
                     FilterChip(
                         selected = dailyLimit == lim,

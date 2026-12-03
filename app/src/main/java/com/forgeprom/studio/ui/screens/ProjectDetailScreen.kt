@@ -147,7 +147,7 @@ fun ProjectDetailScreen(
                         projectName = project.name,
                         description = project.description,
                         promptTitlesAndContent = prompts.map { it.title to it.content },
-                        analysisSummaries = analyses.map { "${it.sourceLabel}: ${it.summary}" }
+                        analysisSummaries = analyses.map { it.summary }
                     )
                     com.forgeprom.studio.core.util.Exporter.copyToClipboard(briefContext, md)
                     android.widget.Toast.makeText(briefContext, "تم نسخ تقرير المشروع بصيغة Markdown", android.widget.Toast.LENGTH_SHORT).show()
