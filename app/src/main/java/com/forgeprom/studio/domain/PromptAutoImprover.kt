@@ -14,22 +14,22 @@ object PromptAutoImprover {
         appendLine("حسّن الموجّه التالي مع الحفاظ على هدفه الأصلي ومعالجة نقاط الضعف المحددة أدناه:")
         appendLine()
         appendLine("الدرجة الحالية: ${report.score}/100")
-        if (report.warnings.isNotEmpty()) {
-            appendLine("نقاط تحتاج معالجة:")
-            report.warnings.forEach { appendLine("- $it") }
+        if (report.missing.isNotEmpty()) {
+            appendLine("أقسام ناقصة يجب إضافتها:")
+            report.missing.forEach { appendLine("- $it") }
         }
-        if (report.suggestions.isNotEmpty()) {
-            appendLine("اقتراحات التحسين:")
-            report.suggestions.forEach { appendLine("- $it") }
+        if (report.findings.isNotEmpty()) {
+            appendLine("ملاحظات الفحص:")
+            report.findings.forEach { appendLine("- $it") }
         }
         if (critique != null) {
-            if (critique.ambiguities.isNotEmpty()) {
-                appendLine("نقاط غموض يجب توضيحها:")
-                critique.ambiguities.forEach { appendLine("- $it") }
+            if (critique.weaknesses.isNotEmpty()) {
+                appendLine("نقاط الضعف:")
+                critique.weaknesses.forEach { appendLine("- $it") }
             }
-            if (critique.missing.isNotEmpty()) {
-                appendLine("عناصر ناقصة يجب إضافتها:")
-                critique.missing.forEach { appendLine("- $it") }
+            if (critique.suggestions.isNotEmpty()) {
+                appendLine("اقتراحات التحسين:")
+                critique.suggestions.forEach { appendLine("- $it") }
             }
         }
         appendLine()

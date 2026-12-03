@@ -50,20 +50,22 @@ class TextDiffAndTemplatesTest {
     }
 
     @Test
-    fun autoImproverIncludesQualityWarningsAndCritique() {
+    fun autoImproverIncludesQualityMissingAndCritique() {
         val report = QualityReportData(
             score = 55,
-            warnings = listOf("لا توجد معايير قبول"),
-            suggestions = listOf("أضف حالات الخطأ")
+            missing = listOf("معايير القبول"),
+            findings = listOf("أضف حالات الخطأ")
         )
         val critique = CritiqueData(
-            ambiguities = listOf("نوع قاعدة البيانات غير محدد"),
-            missing = listOf("قيود الأمان")
+            strengths = emptyList(),
+            weaknesses = listOf("نوع قاعدة البيانات غير محدد"),
+            risks = emptyList(),
+            suggestions = listOf("أضف قيود الأمان")
         )
         val instruction = PromptAutoImprover.buildImprovementInstruction("اكتب تطبيق ملاحظات", report, critique)
         assertTrue(instruction.contains("55/100"))
-        assertTrue(instruction.contains("لا توجد معايير قبول"))
+        assertTrue(instruction.contains("معايير القبول"))
         assertTrue(instruction.contains("نوع قاعدة البيانات غير محدد"))
-        assertTrue(instruction.contains("قيود الأمان"))
+        assertTrue(instruction.contains("أضف قيود الأمان"))
     }
 }
