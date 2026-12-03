@@ -139,16 +139,14 @@ fun ProjectDetailScreen(
             return@LazyColumn
         }
         val (prompts, analyses) = lists
-        val searchHits = remember(searchQuery, prompts, analyses) {
-            if (searchQuery.isBlank()) emptyList()
-            else com.forgeprom.studio.domain.ProjectUnifiedSearch.search(
-                query = searchQuery,
-                prompts = prompts,
-                analyses = analyses,
-                files = emptyList(),
-                messages = emptyList()
-            )
-        }
+        val searchHits = if (searchQuery.isBlank()) emptyList()
+        else com.forgeprom.studio.domain.ProjectUnifiedSearch.search(
+            query = searchQuery,
+            prompts = prompts,
+            analyses = analyses,
+            files = emptyList(),
+            messages = emptyList()
+        )
 
         item {
             OutlinedTextField(
