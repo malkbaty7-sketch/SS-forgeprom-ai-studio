@@ -2,6 +2,8 @@ package com.forgeprom.studio.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +22,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -187,6 +190,7 @@ fun ProjectConversationsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProjectChatScreen(
     container: AppContainer,
@@ -197,6 +201,7 @@ fun ProjectChatScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val messagesState by viewModel.messages.collectAsState()
+    val hubState by container.providerConnections.state.collectAsState()
     var draft by remember(conversationId) { mutableStateOf("") }
     var showCloudNotice by remember(conversationId) { mutableStateOf(false) }
     val lazyState = rememberLazyListState()
@@ -296,6 +301,83 @@ fun ProjectChatScreen(
                                     style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content)
                                 )
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (hubState.connections.isNotEmpty()) {
+            val enabledConns = hubState.connections.filter { it.enabled }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                com.forgeprom.studio.core.ai.ChatSelectionMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = hubState.chatSelectionMode == mode,
+                        onClick = { container.providerConnections.setChatSelectionMode(mode) },
+                        label = { Text(mode.labelAr) }
+                    )
+                }
+                if (hubState.chatSelectionMode == com.forgeprom.studio.core.ai.ChatSelectionMode.MANUAL) {
+                    enabledConns.forEach { conn ->
+                        FilterChip(
+                            selected = hubState.selectedConnectionId == conn.id,
+                            onClick = {
+                                container.providerConnections.setSelectedConnection(conn.id, conn.defaultModel)
+                            },
+                            label = { Text("${conn.name} (${conn.defaultModel.take(18)})") }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (state.activeModelLabel.isNotBlank()) {
+            Text(
+                "النموذج المستخدم: ${state.activeModelLabel}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
+
+        state.failoverNotice?.let { notice ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+            ) {
+                Text(
+                    notice,
+                    modifier = Modifier.padding(10.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+            }
+        }
+
+        if (state.partialDraft.isNotBlank()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+            ) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "نص جزئي محفوظ قبل الانقطاع:",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    Text(
+                        state.partialDraft,
+                        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content)
+                    )
+                    if (state.partialHasAlternative) {
+                        OutlinedButton(
+                            enabled = !state.busy,
+                            onClick = viewModel::resumePartialWithAlternative
+                        ) {
+                            Text("المتابعة بنموذج بديل")
                         }
                     }
                 }

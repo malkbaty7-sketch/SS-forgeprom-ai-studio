@@ -58,6 +58,32 @@ class ApiKeyStore(context: Context) {
         prefs.getString("anthropic_model", DEFAULT_ANTHROPIC_MODEL) ?: DEFAULT_ANTHROPIC_MODEL
     fun setAnthropicModel(model: String) { prefs.edit().putString("anthropic_model", model).apply() }
 
+    // ---- Per-connection keys (Provider Hub) ----
+    fun connectionKey(connectionId: String): String =
+        prefs.getString("conn_key_$connectionId", "") ?: ""
+
+    fun setConnectionKey(connectionId: String, key: String) {
+        val trimmed = key.trim()
+        if (trimmed.isEmpty()) {
+            prefs.edit().remove("conn_key_$connectionId").apply()
+        } else {
+            prefs.edit().putString("conn_key_$connectionId", trimmed).apply()
+        }
+    }
+
+    fun removeConnectionKey(connectionId: String) {
+        prefs.edit().remove("conn_key_$connectionId").apply()
+    }
+
+    fun hasConnectionKey(connectionId: String): Boolean =
+        connectionKey(connectionId).isNotBlank()
+
+    fun maskedKeyHint(key: String): String {
+        val trimmed = key.trim()
+        if (trimmed.isEmpty()) return ""
+        return if (trimmed.length <= 4) "••••" else "...${trimmed.takeLast(4)}"
+    }
+
     /** هل التخزين مشفر فعلاً؟ (للعرض الصادق في التشخيص) */
     val isEncrypted: Boolean get() = prefs !is InMemoryPrefs
 
