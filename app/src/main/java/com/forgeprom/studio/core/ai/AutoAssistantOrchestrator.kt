@@ -45,6 +45,7 @@ class AutoAssistantOrchestrator(
     private val connectionStore: ProviderConnectionStore,
     private val apiKeyStore: ApiKeyStore,
     private val transport: ProviderExecutionTransport,
+    private val metricsStore: ProviderMetricsStore? = null,
     private val maxTransientRetries: Int = 1,
     private val maxFailoverHops: Int = 5
 ) {
@@ -296,6 +297,7 @@ class AutoAssistantOrchestrator(
     ): AttemptOutcome {
         val partial = StringBuilder()
         var completedText: String? = null
+        val startedAt = System.currentTimeMillis()
         return try {
             transport.stream(conn, key, model, request).collect { event ->
                 when (event) {
@@ -310,13 +312,16 @@ class AutoAssistantOrchestrator(
             }
             val finalText = (completedText ?: partial.toString()).trim()
             if (finalText.isBlank()) {
+                metricsStore?.recordFailure(conn.id)
                 AttemptOutcome.Failed(ProviderFailureKind.PROTOCOL_INCOMPATIBLE, "لم يُرجع المزوّد نصاً.")
             } else {
+                metricsStore?.recordSuccess(conn.id, System.currentTimeMillis() - startedAt)
                 AttemptOutcome.Succeeded(finalText)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
+            metricsStore?.recordFailure(conn.id)
             val kind = ProviderErrorClassifier.classifyThrowable(e)
             val msg = e.message?.takeIf { it.isNotBlank() } ?: kind.defaultMessageAr
             if (partial.isNotEmpty()) {

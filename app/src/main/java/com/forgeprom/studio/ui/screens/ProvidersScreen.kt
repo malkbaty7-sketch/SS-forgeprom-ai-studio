@@ -68,8 +68,12 @@ import java.util.Locale
 @Composable
 fun ProvidersScreen(container: AppContainer) {
     val hubState by container.providerConnections.state.collectAsState()
+    val metricsMap by container.providerMetrics.metrics.collectAsState()
     val scope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
+    var showExportDialog by remember { mutableStateOf(false) }
+    var showImportDialog by remember { mutableStateOf(false) }
+    var importInput by remember { mutableStateOf("") }
     var editingConnection by remember { mutableStateOf<ProviderConnection?>(null) }
     var deletingConnection by remember { mutableStateOf<ProviderConnection?>(null) }
     var testingId by remember { mutableStateOf<String?>(null) }
@@ -107,6 +111,21 @@ fun ProvidersScreen(container: AppContainer) {
                     "المفاتيح تُحفظ مشفّرة على جهازك بشكل منفصل عن إعدادات الاتصال، ولا تُرسل إلا إلى المزوّد المحدّد، ولا تُضمّن في النسخ الاحتياطي العادي.",
                     style = MaterialTheme.typography.bodySmall
                 )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(onClick = { showExportDialog = true }) {
+                Text("تصدير (بدون مفاتيح)")
+            }
+            OutlinedButton(onClick = {
+                importInput = ""
+                showImportDialog = true
+            }) {
+                Text("استيراد إعدادات")
             }
         }
 
@@ -155,6 +174,7 @@ fun ProvidersScreen(container: AppContainer) {
             hubState.connections.forEachIndexed { idx, conn ->
                 ProviderConnectionCard(
                     connection = conn,
+                    metrics = metricsMap[conn.id],
                     index = idx,
                     total = hubState.connections.size,
                     isTesting = testingId == conn.id,
@@ -224,6 +244,57 @@ fun ProvidersScreen(container: AppContainer) {
         )
     }
 
+    if (showExportDialog) {
+        val exported = remember(hubState) {
+            container.providerConnections.exportConnectionsJsonWithoutKeys()
+        }
+        AlertDialog(
+            onDismissRequest = { showExportDialog = false },
+            title = { Text("تصدير إعدادات المزوّدين (بدون مفاتيح)") },
+            text = {
+                OutlinedTextField(
+                    value = exported,
+                    onValueChange = {},
+                    readOnly = true,
+                    maxLines = 10,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showExportDialog = false }) { Text("إغلاق") }
+            }
+        )
+    }
+
+    if (showImportDialog) {
+        AlertDialog(
+            onDismissRequest = { showImportDialog = false },
+            title = { Text("استيراد إعدادات المزوّدين") },
+            text = {
+                OutlinedTextField(
+                    value = importInput,
+                    onValueChange = { importInput = it },
+                    label = { Text("الصق JSON المصدّر هنا") },
+                    maxLines = 8,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val res = container.providerConnections.importConnectionsJson(importInput)
+                    bannerMessage = res.fold(
+                        onSuccess = { count -> "تم استيراد $count اتصال بنجاح (أضف المفاتيح لكل اتصال عند الحاجة)." },
+                        onFailure = { err -> err.message ?: "تعذّر الاستيراد." }
+                    )
+                    showImportDialog = false
+                }) { Text("استيراد") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showImportDialog = false }) { Text("إلغاء") }
+            }
+        )
+    }
+
     deletingConnection?.let { conn ->
         AlertDialog(
             onDismissRequest = { deletingConnection = null },
@@ -247,6 +318,7 @@ fun ProvidersScreen(container: AppContainer) {
 @Composable
 private fun ProviderConnectionCard(
     connection: ProviderConnection,
+    metrics: com.forgeprom.studio.core.ai.ProviderMetrics?,
     index: Int,
     total: Int,
     isTesting: Boolean,
@@ -289,6 +361,10 @@ private fun ProviderConnectionCard(
                 if (connection.maskedKeyHint.isNotBlank()) add("المفتاح: ${connection.maskedKeyHint}")
                 else if (!connection.requiresKey) add("بدون مفتاح")
                 if (connection.lastCheckedAt > 0L) add("آخر فحص: ${timeFormat.format(Date(connection.lastCheckedAt))}")
+                if (metrics != null && metrics.totalCalls > 0) {
+                    add("الموثوقية: ${metrics.successRatePercent}% (${metrics.totalCalls} طلب)")
+                    if (metrics.avgLatencyMs > 0L) add("متوسط الزمن: ${metrics.avgLatencyMs}ms")
+                }
             }
             Text(
                 metaParts.joinToString(" · "),
