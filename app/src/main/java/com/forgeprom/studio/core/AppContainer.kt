@@ -13,6 +13,7 @@ import com.forgeprom.studio.core.ai.AiEngineManager
 import com.forgeprom.studio.core.ai.AnthropicEngine
 import com.forgeprom.studio.core.ai.AutoAssistantOrchestrator
 import com.forgeprom.studio.core.ai.ContinuityStore
+import com.forgeprom.studio.core.ai.DailyUsageTracker
 import com.forgeprom.studio.core.ai.GeminiEngine
 import com.forgeprom.studio.core.ai.LocalNeuralEngine
 import com.forgeprom.studio.core.ai.LocalRulesEngine
@@ -68,6 +69,7 @@ class AppContainer(context: Context) {
     val providerConnections: ProviderConnectionStore = ProviderConnectionStore(context, apiKeys)
     val providerConnector: ProviderConnector = ProviderConnector()
     val providerMetrics: ProviderMetricsStore = ProviderMetricsStore(context)
+    val dailyUsage: DailyUsageTracker = DailyUsageTracker(context)
     val continuityStore: ContinuityStore = ContinuityStore(context)
     val customTemplates: CustomTemplateStore = CustomTemplateStore(context)
     val storyBibles: StoryBibleStore = StoryBibleStore(context)
@@ -75,7 +77,8 @@ class AppContainer(context: Context) {
         connectionStore = providerConnections,
         apiKeyStore = apiKeys,
         transport = providerConnector,
-        metricsStore = providerMetrics
+        metricsStore = providerMetrics,
+        usageTracker = dailyUsage
     )
     val auth: LocalAuthStore = LocalAuthStore(context)
     val drafts: DraftStore = DraftStore(context)

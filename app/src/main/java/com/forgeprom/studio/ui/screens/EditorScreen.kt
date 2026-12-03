@@ -136,6 +136,7 @@ fun EditorScreen(
     if (showVersions) {
         VersionsDialog(
             versions = versions,
+            currentContent = field.text,
             onDismiss = { showVersions = false },
             onRestore = { version ->
                 field = TextFieldValue(version.content)
@@ -321,9 +322,11 @@ fun EditorScreen(
 @Composable
 private fun VersionsDialog(
     versions: List<PromptVersionEntity>,
+    currentContent: String = "",
     onDismiss: () -> Unit,
     onRestore: (PromptVersionEntity) -> Unit
 ) {
+    var diffVersionId by remember { mutableStateOf<Long?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("سجل إصدارات الموجّه") },
@@ -355,7 +358,30 @@ private fun VersionsDialog(
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 2
                             )
-                            TextButton(onClick = { onRestore(version) }) { Text("استعادة إلى المحرر") }
+                            if (diffVersionId == version.id) {
+                                val diffLines = com.forgeprom.studio.domain.TextDiff.diffLines(version.content, currentContent)
+                                    .filter { it.kind != com.forgeprom.studio.domain.DiffLineKind.UNCHANGED }
+                                    .take(20)
+                                if (diffLines.isEmpty()) {
+                                    Text("لا توجد فروقات عن النص الحالي.", style = MaterialTheme.typography.labelSmall)
+                                } else {
+                                    diffLines.forEach { dl ->
+                                        val prefix = if (dl.kind == com.forgeprom.studio.domain.DiffLineKind.ADDED) "+ " else "- "
+                                        val color = if (dl.kind == com.forgeprom.studio.domain.DiffLineKind.ADDED) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.error
+                                        }
+                                        Text(prefix + dl.text.take(120), style = MaterialTheme.typography.labelSmall, color = color)
+                                    }
+                                }
+                            }
+                            ActionGroup {
+                                TextButton(onClick = {
+                                    diffVersionId = if (diffVersionId == version.id) null else version.id
+                                }) { Text(if (diffVersionId == version.id) "إخفاء الفروقات" else "مقارنة الفروقات") }
+                                TextButton(onClick = { onRestore(version) }) { Text("استعادة إلى المحرر") }
+                            }
                         }
                     }
                 }
