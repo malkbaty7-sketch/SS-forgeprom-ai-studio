@@ -88,4 +88,34 @@ object MarkdownExporter {
             appendLine(bible.rules.trim())
         }
     }.trimEnd()
+
+    fun exportProjectBriefMarkdown(
+        projectName: String,
+        description: String,
+        promptTitlesAndContent: List<Pair<String, String>>,
+        analysisSummaries: List<String>
+    ): String = buildString {
+        appendLine("# تقرير المشروع: ${projectName.ifBlank { "مشروع بلا اسم" }}")
+        appendLine()
+        if (description.isNotBlank()) {
+            appendLine("## الوصف")
+            appendLine(description.trim())
+            appendLine()
+        }
+        if (promptTitlesAndContent.isNotEmpty()) {
+            appendLine("## الموجّهات (${promptTitlesAndContent.size})")
+            promptTitlesAndContent.forEachIndexed { idx, (title, content) ->
+                appendLine("### ${idx + 1}. ${title.ifBlank { "موجّه" }}")
+                appendLine(content.trim())
+                appendLine()
+            }
+        }
+        if (analysisSummaries.isNotEmpty()) {
+            appendLine("## التحليلات (${analysisSummaries.size})")
+            analysisSummaries.forEach { summary ->
+                appendLine("- ${summary.trim()}")
+            }
+            appendLine()
+        }
+    }.trimEnd()
 }

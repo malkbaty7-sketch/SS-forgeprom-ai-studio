@@ -139,6 +139,24 @@ fun ProjectDetailScreen(
             return@LazyColumn
         }
         val (prompts, analyses) = lists
+        item {
+            val briefContext = androidx.compose.ui.platform.LocalContext.current
+            OutlinedButton(
+                onClick = {
+                    val md = com.forgeprom.studio.domain.MarkdownExporter.exportProjectBriefMarkdown(
+                        projectName = project.name,
+                        description = project.description,
+                        promptTitlesAndContent = prompts.map { it.title to it.content },
+                        analysisSummaries = analyses.map { it.summary }
+                    )
+                    com.forgeprom.studio.core.util.Exporter.copyToClipboard(briefContext, md)
+                    android.widget.Toast.makeText(briefContext, "تم نسخ تقرير المشروع بصيغة Markdown", android.widget.Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("نسخ تقرير المشروع الكامل (Markdown)")
+            }
+        }
         val searchHits = if (searchQuery.isBlank()) emptyList()
         else com.forgeprom.studio.domain.ProjectUnifiedSearch.search(
             query = searchQuery,
