@@ -46,6 +46,7 @@ class AutoAssistantOrchestrator(
     private val apiKeyStore: ApiKeyStore,
     private val transport: ProviderExecutionTransport,
     private val metricsStore: ProviderMetricsStore? = null,
+    private val usageTracker: DailyUsageTracker? = null,
     private val maxTransientRetries: Int = 1,
     private val maxFailoverHops: Int = 5
 ) {
@@ -68,6 +69,7 @@ class AutoAssistantOrchestrator(
             .filter { it.id !in excludeConnectionIds }
             .filter { it.isEligibleForPolicy(policy) }
             .filter { !it.requiresKey || apiKeyStore.hasConnectionKey(it.id) }
+            .filter { usageTracker == null || !usageTracker.isOverBudget(it.id) }
             .sortedWith(compareBy<ProviderConnection> { it.priority }.thenBy { it.createdAt })
             .take(maxFailoverHops)
             .toList()
@@ -316,6 +318,8 @@ class AutoAssistantOrchestrator(
                 AttemptOutcome.Failed(ProviderFailureKind.PROTOCOL_INCOMPATIBLE, "لم يُرجع المزوّد نصاً.")
             } else {
                 metricsStore?.recordSuccess(conn.id, System.currentTimeMillis() - startedAt)
+                val estTokens = ((request.instruction.length + finalText.length) / 4L).coerceAtLeast(1L)
+                usageTracker?.recordUsage(conn.id, estTokens)
                 AttemptOutcome.Succeeded(finalText)
             }
         } catch (e: CancellationException) {

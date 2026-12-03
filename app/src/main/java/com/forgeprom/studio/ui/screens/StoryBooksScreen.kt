@@ -174,6 +174,14 @@ fun StoryBooksScreen(container: AppContainer, viewModel: StoryBooksViewModel) {
                         maxLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    OutlinedButton(onClick = {
+                        val md = com.forgeprom.studio.domain.MarkdownExporter.exportStoryBibleMarkdown(
+                            book.title,
+                            container.storyBibles.load(book.id)
+                        )
+                        com.forgeprom.studio.core.util.Exporter.copyToClipboard(context, md)
+                        android.widget.Toast.makeText(context, "تم نسخ مرجع القصة بصيغة Markdown", android.widget.Toast.LENGTH_SHORT).show()
+                    }) { LocalizedText("نسخ Markdown") }
                 }
             },
             confirmButton = {
