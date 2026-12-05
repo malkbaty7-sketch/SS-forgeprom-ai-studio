@@ -304,8 +304,19 @@ class OpenAiCompatEngine(
         }
     }
 
-    override suspend fun analyzeImage(bytes: ByteArray, mime: String, note: String): Result<ImageAnalysisResult> =
-        Result.failure(UnsupportedOperationException(
-            "تحليل الصور عبر المحرك المتوافق OpenAI غير مدعوم في هذه النسخة — استخدم Gemini."
-        ))
+    // R24 — تحليل صور عبر ProviderConnector بنفس المخطط المنظم المشترك،
+    // باستخدام عنوان/نموذج/مفتاح المحرك المدمج المضبوط في الإعدادات.
+    override suspend fun analyzeImage(bytes: ByteArray, mime: String, note: String): Result<ImageAnalysisResult> {
+        val key = apiKeyStore.openAiKey()
+        if (key.isBlank()) return Result.failure(
+            IllegalStateException("مفتاح OpenAI متوافق غير مضبوط — أضفه في الإعدادات لتحليل الصور.")
+        )
+        val connection = ProviderConnection(
+            name = "متوافق OpenAI (مدمج)",
+            protocol = ProviderProtocol.OPENAI_COMPAT,
+            baseUrl = apiKeyStore.openAiBaseUrl(),
+            defaultModel = apiKeyStore.openAiModel()
+        )
+        return ProviderConnector().analyzeImageWithConnection(connection, key, connection.defaultModel, bytes, mime, note)
+    }
 }

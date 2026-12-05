@@ -8,8 +8,9 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
- * قاعدة البيانات المحلية — Room، الإصدار 4.
- * v2 أضاف سجل الإصدارات؛ v3 أضاف محادثات المشروع؛ v4 يضيف الكتب وأجزاءها.
+ * قاعدة البيانات المحلية — Room، الإصدار 5.
+ * v2 أضاف سجل الإصدارات؛ v3 أضاف محادثات المشروع؛ v4 يضيف الكتب وأجزاءها؛
+ * v5 يضيف حقول التحليل المنظم لجدول image_analyses.
  */
 @Database(
     entities = [
@@ -25,7 +26,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         StoryBookEntity::class,
         StoryBookPartEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class ForgepromDatabase : RoomDatabase() {
@@ -86,6 +87,26 @@ abstract class ForgepromDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v5 — حقول التحليل المنظم (R25): إضافات أعمدة فقط بقيم افتراضية،
+         * تحفظ كل صفوف التحليلات السابقة كما هي.
+         */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                IMAGE_ANALYSIS_V5_STATEMENTS.forEach { db.execSQL(it) }
+            }
+        }
+
+        internal val IMAGE_ANALYSIS_V5_STATEMENTS = listOf(
+            "ALTER TABLE `image_analyses` ADD COLUMN `elementsJson` TEXT NOT NULL DEFAULT '[]'",
+            "ALTER TABLE `image_analyses` ADD COLUMN `ocrJson` TEXT NOT NULL DEFAULT '[]'",
+            "ALTER TABLE `image_analyses` ADD COLUMN `paletteJson` TEXT NOT NULL DEFAULT '[]'",
+            "ALTER TABLE `image_analyses` ADD COLUMN `geometryJson` TEXT NOT NULL DEFAULT '{}'",
+            "ALTER TABLE `image_analyses` ADD COLUMN `direction` TEXT NOT NULL DEFAULT 'LTR'",
+            "ALTER TABLE `image_analyses` ADD COLUMN `isDark` INTEGER DEFAULT NULL",
+            "ALTER TABLE `image_analyses` ADD COLUMN `sourceLabel` TEXT NOT NULL DEFAULT ''"
+        )
+
         internal val STORY_BOOK_MIGRATION_STATEMENTS = listOf(
             "CREATE TABLE IF NOT EXISTS `story_books` (" +
                 "`id` TEXT NOT NULL, `projectId` INTEGER NOT NULL, " +
@@ -104,7 +125,7 @@ abstract class ForgepromDatabase : RoomDatabase() {
 
         fun build(context: Context): ForgepromDatabase =
             Room.databaseBuilder(context, ForgepromDatabase::class.java, "forgeprom.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
     }

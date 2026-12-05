@@ -13,7 +13,8 @@ import org.robolectric.annotation.Config
 
 /**
  * Device migration contract: start from the complete production v3 schema,
- * migrate to v4, and prove existing rows plus the new book tables work.
+ * migrate through v4 to v5, and prove existing rows plus the new book tables
+ * and structured image-analysis columns work.
  *
  * The DDL mirrors the entities; Room validates the full schema on open, so a
  * missing column/table/index in the migration fails this test rather than a
@@ -25,12 +26,12 @@ class MigrationPreservationTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
-    fun v3DataSurvivesV4BookMigration() {
+    fun v3DataSurvivesV4AndV5Migrations() {
         val name = "migration-test.db"
         context.deleteDatabase(name)
         createV3(name)
         val db = Room.databaseBuilder(context, ForgepromDatabase::class.java, name)
-            .addMigrations(ForgepromDatabase.MIGRATION_3_4)
+            .addMigrations(ForgepromDatabase.MIGRATION_3_4, ForgepromDatabase.MIGRATION_4_5)
             .build()
         try {
             runBlocking(Dispatchers.IO) {
@@ -39,7 +40,10 @@ class MigrationPreservationTest {
                 assertEquals(1, db.analysisDao().allOnce().size)
                 assertEquals(1, db.activityDao().count())
                 assertEquals(1, db.editorFileDao().allOnce().size)
-                assertEquals(1, db.imageAnalysisDao().allOnce().size)
+                val migratedImages = db.imageAnalysisDao().allOnce()
+                assertEquals(1, migratedImages.size)
+                assertEquals("[]", migratedImages.single().elementsJson)
+                assertEquals("LTR", migratedImages.single().direction)
                 assertEquals(1, db.promptVersionDao().recentOnce(1).size)
                 assertEquals(1, db.projectConversationDao().allOnce().size)
                 assertEquals(1, db.projectMessageDao().allOnce().size)

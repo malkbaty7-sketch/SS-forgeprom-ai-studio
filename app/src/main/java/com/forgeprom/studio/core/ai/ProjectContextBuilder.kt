@@ -47,7 +47,12 @@ internal object ProjectContextBuilder {
                 add("ملف محفوظ: ${file.fileName} (${file.language})\n${file.content.take(1_000)}")
             }
             imageAnalyses.sortedByDescending { it.createdAt }.take(3).forEach { image ->
-                add("تحليل صورة محفوظ: ${image.screenType}\nالتخطيط: ${image.layout.take(350)}\nالعناصر: ${image.componentsJson.take(450)}\nالحالات: ${image.statesJson.take(300)}")
+                val structured = buildString {
+                    if (image.paletteJson.isNotBlank() && image.paletteJson != "[]") append("\nالألوان المنظمة: ${image.paletteJson.take(300)}")
+                    if (image.elementsJson.isNotBlank() && image.elementsJson != "[]") append("\nعناصر منظمة: ${image.elementsJson.take(450)}")
+                    if (image.sourceLabel.isNotBlank()) append("\nمصدر التحليل: ${image.sourceLabel.take(80)}")
+                }
+                add("تحليل صورة محفوظ: ${image.screenType}\nالتخطيط: ${image.layout.take(350)}\nالعناصر: ${image.componentsJson.take(450)}\nالحالات: ${image.statesJson.take(300)}$structured")
             }
             previousMessages.takeLast(6).forEach { message ->
                 add("من محادثة «${message.conversationTitle.take(80)}» — ${roleLabel(message.role)}:\n${message.content.take(500)}")

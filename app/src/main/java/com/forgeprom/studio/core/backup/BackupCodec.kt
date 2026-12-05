@@ -79,7 +79,14 @@ data class BackupImageAnalysis(
     val statesJson: String = "[]",
     val assumptionsJson: String = "[]",
     val confidence: Float = 0f,
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    // R25 — حقول التحليل المنظم؛ افتراضياتها تجعل النسخ القديمة قابلة للاستيراد كما هي
+    val elementsJson: String = "[]",
+    val ocrJson: String = "[]",
+    val paletteJson: String = "[]",
+    val geometryJson: String = "{}",
+    val direction: String = "LTR",
+    val sourceLabel: String = ""
 )
 
 data class BackupConversation(
@@ -302,7 +309,13 @@ data class BackupDocument(
             statesJson = m.textField("statesJson", BackupRules.MAX_JSON_CHARS, "[]"),
             assumptionsJson = m.textField("assumptionsJson", BackupRules.MAX_JSON_CHARS, "[]"),
             confidence = m.doubleField("confidence", 0.0).coerceIn(0.0, 1.0).toFloat(),
-            createdAt = m.longField("createdAt", 0L)
+            createdAt = m.longField("createdAt", 0L),
+            elementsJson = m.textField("elementsJson", BackupRules.MAX_JSON_CHARS, "[]"),
+            ocrJson = m.textField("ocrJson", BackupRules.MAX_JSON_CHARS, "[]"),
+            paletteJson = m.textField("paletteJson", BackupRules.MAX_JSON_CHARS, "[]"),
+            geometryJson = m.textField("geometryJson", BackupRules.MAX_JSON_CHARS, "{}"),
+            direction = m.textField("direction", 16, "LTR"),
+            sourceLabel = m.textField("sourceLabel", BackupRules.MAX_NAME_CHARS, "")
         )
 
         private fun conversation(m: Map<String, Any?>): BackupConversation = BackupConversation(
@@ -380,7 +393,9 @@ private fun BackupImageAnalysis.toMap(): Map<String, Any?> = linkedMapOf(
     "id" to id, "projectId" to projectId, "screenType" to screenType,
     "componentsJson" to componentsJson, "colorsJson" to colorsJson, "layout" to layout,
     "statesJson" to statesJson, "assumptionsJson" to assumptionsJson,
-    "confidence" to confidence, "createdAt" to createdAt
+    "confidence" to confidence, "createdAt" to createdAt,
+    "elementsJson" to elementsJson, "ocrJson" to ocrJson, "paletteJson" to paletteJson,
+    "geometryJson" to geometryJson, "direction" to direction, "sourceLabel" to sourceLabel
 )
 
 private fun BackupConversation.toMap(): Map<String, Any?> = linkedMapOf(

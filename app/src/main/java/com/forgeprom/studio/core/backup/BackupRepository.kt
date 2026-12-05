@@ -168,7 +168,9 @@ private fun EditorFileEntity.toBackup(): BackupEditorFile = BackupEditorFile(
 private fun ImageAnalysisEntity.toBackup(): BackupImageAnalysis = BackupImageAnalysis(
     id = id, projectId = projectId, screenType = screenType, componentsJson = componentsJson,
     colorsJson = colorsJson, layout = layout, statesJson = statesJson,
-    assumptionsJson = assumptionsJson, confidence = confidence, createdAt = createdAt
+    assumptionsJson = assumptionsJson, confidence = confidence, createdAt = createdAt,
+    elementsJson = elementsJson, ocrJson = ocrJson, paletteJson = paletteJson,
+    geometryJson = geometryJson, direction = direction, sourceLabel = sourceLabel
 )
 
 private fun ProjectConversationEntity.toBackup(): BackupConversation = BackupConversation(

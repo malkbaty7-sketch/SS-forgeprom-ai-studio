@@ -134,7 +134,13 @@ data class BackupImportPlan(
                     statesJson = image.statesJson,
                     assumptionsJson = image.assumptionsJson,
                     confidence = image.confidence,
-                    createdAt = image.createdAt
+                    createdAt = image.createdAt,
+                    elementsJson = image.elementsJson,
+                    ocrJson = image.ocrJson,
+                    paletteJson = image.paletteJson,
+                    geometryJson = image.geometryJson,
+                    direction = image.direction,
+                    sourceLabel = image.sourceLabel
                 )
             }
             for (conversation in document.conversations) {

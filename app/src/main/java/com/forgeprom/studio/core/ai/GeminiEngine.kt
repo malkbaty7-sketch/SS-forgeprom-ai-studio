@@ -125,11 +125,18 @@ class GeminiEngine(private val apiKeyStore: ApiKeyStore) : AiEngine {
                 val parts = JSONArray()
                     .put(JSONObject().put("inline_data", JSONObject().put("mime_type", mime).put("data", base64)))
                     .put(JSONObject().put("text", imageInstruction(note)))
-                val body = JSONObject().put("contents", JSONArray().put(
-                    JSONObject().put("parts", parts)
-                ))
+                // R24 — إخراج منظم كامل عبر Structured Output؛ التحليل المشترك يتحقق من المخطط
+                val body = JSONObject()
+                    .put("contents", JSONArray().put(JSONObject().put("parts", parts)))
+                    .put("generationConfig", JSONObject()
+                        .put("responseMimeType", "application/json")
+                        .put("responseSchema", UiAnalysisParser.geminiSchema())
+                        .put("temperature", 0.2))
                 val response = execute(body, key)
-                parseImageResponse(extractText(response))
+                val text = extractText(response)
+                UiAnalysisParser.parse(text, AnalysisSource.CLOUD, "Gemini ($MODEL)")
+                    ?.toImageAnalysisResult()
+                    ?: parseImageResponse(text)
             }
         }
 
@@ -163,14 +170,8 @@ class GeminiEngine(private val apiKeyStore: ApiKeyStore) : AiEngine {
         return sb.toString()
     }
 
-    private fun imageInstruction(note: String): String {
-        return "Analyze this mobile app UI screenshot. " +
-            "The image is for INSPIRATION ONLY — never claim to recover source code. " +
-            "Return ONLY valid JSON with these keys: screenType, components (array), " +
-            "colors (object mapping role->hex), layout, states (array), assumptions (array), confidence (0-1). " +
-            "Describe approximate layout/colors; do not claim exact measurements. " +
-            (if (note.isNotBlank()) "User note: " + note else "")
-    }
+    private fun imageInstruction(note: String): String =
+        UiAnalysisParser.PROMPT + (if (note.isNotBlank()) " User note: " + note else "")
 
     private fun parseImageResponse(text: String): ImageAnalysisResult {
         val clean = text.substringAfter('{').substringBeforeLast('}')

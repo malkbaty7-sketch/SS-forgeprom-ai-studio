@@ -127,10 +127,21 @@ class AnthropicEngine(private val apiKeyStore: ApiKeyStore) : AiEngine {
             .put("stream", stream)
     }
 
-    override suspend fun analyzeImage(bytes: ByteArray, mime: String, note: String): Result<ImageAnalysisResult> =
-        Result.failure(UnsupportedOperationException(
-            "تحليل الصور عبر Anthropic غير مدعوم في هذه النسخة — استخدم Gemini."
-        ))
+    // R24 — تحليل صور عبر ProviderConnector بنفس المخطط المنظم المشترك،
+    // باستخدام عنوان/نموذج/مفتاح Anthropic المضبوط في الإعدادات.
+    override suspend fun analyzeImage(bytes: ByteArray, mime: String, note: String): Result<ImageAnalysisResult> {
+        val key = apiKeyStore.anthropicKey()
+        if (key.isBlank()) return Result.failure(
+            IllegalStateException("مفتاح Anthropic غير مضبوط — أضفه في الإعدادات لتحليل الصور.")
+        )
+        val connection = ProviderConnection(
+            name = "Anthropic (مدمج)",
+            protocol = ProviderProtocol.ANTHROPIC,
+            baseUrl = apiKeyStore.anthropicBaseUrl(),
+            defaultModel = apiKeyStore.anthropicModel()
+        )
+        return ProviderConnector().analyzeImageWithConnection(connection, key, connection.defaultModel, bytes, mime, note)
+    }
 
     private fun providerError(code: Int): String = when (code) {
         401, 403 -> "تحقّق من مفتاح Anthropic."
