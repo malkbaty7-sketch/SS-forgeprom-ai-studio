@@ -57,45 +57,34 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun AuthRoot(container: AppContainer) {
-    var authenticated by remember { mutableStateOf(false) }
+    // تسجيل الدخول اختياري بالكامل: يدخل المستخدم للتطبيق مباشرة،
+    // وإذا سجّل دخوله تُحفظ جلسته محلياً فلا يُطلب منه الدخول مجدداً.
+    var showOptionalAuth by remember { mutableStateOf(false) }
     var accountExists by remember { mutableStateOf<Boolean?>(null) }
-    var loadError by remember { mutableStateOf<String?>(null) }
-    var retry by remember { mutableStateOf(0) }
 
-    LaunchedEffect(retry) {
-        accountExists = null
-        loadError = null
-        val result = withContext(Dispatchers.IO) { runCatching { container.auth.hasAccount() } }
-        result.fold(
-            onSuccess = { accountExists = it },
-            onFailure = { loadError = "تعذر الوصول إلى مخزن الحساب المشفر. تحقق من إعدادات الجهاز ثم أعد المحاولة." }
-        )
+    LaunchedEffect(showOptionalAuth) {
+        if (showOptionalAuth) {
+            accountExists = withContext(Dispatchers.IO) {
+                runCatching { container.auth.hasAccount() }.getOrDefault(false)
+            }
+        }
     }
 
-    when {
-        authenticated -> AppNavHost(container = container, onSignOut = { authenticated = false; retry++ })
-        accountExists != null -> AuthScreen(
+    if (showOptionalAuth) {
+        AuthScreen(
             authStore = container.auth,
             hasAccount = accountExists == true,
-            onAuthenticated = { authenticated = true }
+            onAuthenticated = { showOptionalAuth = false },
+            onSkip = { showOptionalAuth = false }
         )
-        loadError != null -> Surface(color = MaterialTheme.colorScheme.background) {
-            Column(
-                Modifier.fillMaxSize().padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text("تعذر تحميل الحساب", style = MaterialTheme.typography.headlineSmall)
-                Text(loadError.orEmpty(), textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 16.dp))
-                PrimaryActionButton(onClick = { retry++ }) { Text("إعادة المحاولة") }
+    } else {
+        AppNavHost(
+            container = container,
+            onSignOut = {
+                container.auth.signOut()
+                showOptionalAuth = true
             }
-        }
-        else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator()
-                Text("جارٍ التحقق من الحساب…", style = MaterialTheme.typography.bodyMedium)
-            }
-        }
+        )
     }
 }
 
@@ -105,10 +94,11 @@ private enum class AuthMode { SIGN_IN, SIGN_UP }
 fun AuthScreen(
     authStore: LocalAuthStore,
     hasAccount: Boolean,
-    onAuthenticated: () -> Unit
+    onAuthenticated: () -> Unit,
+    onSkip: (() -> Unit)? = null
 ) {
     var mode by remember(hasAccount) { mutableStateOf(if (hasAccount) AuthMode.SIGN_IN else AuthMode.SIGN_UP) }
-    var email by remember { mutableStateOf("") }
+    var email by remember(hasAccount) { mutableStateOf(runCatching { authStore.savedEmail().orEmpty() }.getOrDefault("")) }
     var password by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -286,9 +276,14 @@ fun AuthScreen(
                         Text(if (mode == AuthMode.SIGN_UP) "إنشاء الحساب" else "تسجيل الدخول")
                     }
                 }
+                if (onSkip != null) {
+                    TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) {
+                        Text("المتابعة بدون تسجيل دخول")
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "الحساب محلي على هذا الجهاز وليس حساباً سحابياً. استخدم كلمة مرور تتذكرها؛ لا تتوفر استعادة كلمة المرور محلياً.",
+                    "الحساب محلي واختياري على هذا الجهاز؛ عند تسجيل الدخول تُحفظ جلستك تلقائياً فلا تحتاج لإعادة الدخول في كل مرة.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
