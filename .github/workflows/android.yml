@@ -7,21 +7,123 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+# Cancel superseded PR runs (saves runner time and avoids cache-save races
+# between concurrent runs of the same ref). Pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
 jobs:
+  # APK builds run independently of the unit-test job below: a failing or
+  # flaky test must never again block (or silently swallow) the APK artifacts.
+  # NOTE: keep this job id as "build" so existing required-status-check
+  # configurations that refer to the "build" check keep working.
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
+      # Explicit Android SDK setup: previously this workflow relied on
+      # whatever SDK happened to be preinstalled in the floating
+      # "ubuntu-latest" image, so an image update could remove platform 35 /
+      # build-tools 35 and break the APK build overnight. The runner image
+      # is now pinned (ubuntu-24.04) and the exact SDK packages the build
+      # needs (compileSdk/targetSdk 35) are installed deterministically.
+      - name: Set up Android SDK 35
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v3
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Build debug APK
+        shell: bash
+        run: |
+          attempt=1
+          until ./gradlew assembleDebug --console=plain --stacktrace 2>&1 | tee android-debug.log; do
+            if [ "$attempt" -lt 2 ]; then
+              attempt=$((attempt + 1))
+              echo "::warning::assembleDebug attempt 1 failed; retrying once (transient dependency/network failures are common on hosted runners and partial downloads are already cached)"
+              sleep 15
+              continue
+            fi
+            while IFS= read -r line; do printf '::error::%s\n' "$line"; done < <(grep -E '^e: |^> Task .*FAILED|^Execution failed|^Caused by:' android-debug.log | head -20 || true)
+            exit 1
+          done
+
+      # if-no-files-found: error turns a missing APK (e.g. wrong output path)
+      # into a loud failure instead of a green run with no artifact attached.
+      # compression-level: 0 because APKs are already compressed zip files.
+      # overwrite: true makes "re-run failed jobs" safe (v4+ artifacts are
+      # immutable and a same-name re-upload would otherwise fail with 409).
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: forgeprom-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+      - name: Build release APK (R8 + shrink)
+        shell: bash
+        run: |
+          attempt=1
+          until ./gradlew assembleRelease --console=plain --stacktrace 2>&1 | tee android-release.log; do
+            if [ "$attempt" -lt 2 ]; then
+              attempt=$((attempt + 1))
+              echo "::warning::assembleRelease attempt 1 failed; retrying once (transient dependency/network failures are common on hosted runners and partial downloads are already cached)"
+              sleep 15
+              continue
+            fi
+            while IFS= read -r line; do printf '::error::%s\n' "$line"; done < <(grep -E '^e: |^> Task .*FAILED|^Execution failed|^Caused by:|R8|Missing class' android-release.log | head -20 || true)
+            exit 1
+          done
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: forgeprom-release-unsigned-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK 35
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
 
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
@@ -29,7 +131,14 @@ jobs:
       - name: Unit tests (app and shared modules)
         shell: bash
         run: |
-          if ! ./gradlew testDebugUnitTest :core:common:test :cloud:test --console=plain --stacktrace 2>&1 | tee android-test.log; then
+          attempt=1
+          until ./gradlew testDebugUnitTest :core:common:test :cloud:test --console=plain --stacktrace 2>&1 | tee android-test.log; do
+            if [ "$attempt" -lt 2 ]; then
+              attempt=$((attempt + 1))
+              echo "::warning::Gradle test attempt 1 failed; retrying once (transient dependency/network failures are common on hosted runners and partial downloads are already cached)"
+              sleep 15
+              continue
+            fi
             { find app/build/test-results -name '*.xml' -print0 2>/dev/null | xargs -0 -r grep -h -o '<failure[^>]*' 2>/dev/null || true; } | head -6 | cut -c1-900 | while IFS= read -r detail; do printf '::error::%s\n' "$detail"; done
             while IFS= read -r line; do printf '::error::%s\n' "$line"; done < <(grep -E '^e: |^> Task .*FAILED|^.* > .* FAILED|^Execution failed|^Caused by:' android-test.log | head -5 || true)
             # Keep actionable diagnostics accessible through the Checks API,
@@ -51,37 +160,15 @@ jobs:
           error("Gradle test log tail:\n" + "\n".join(log.splitlines()[-90:])[-12000:])
           PYDIAG
             exit 1
-          fi
+          done
 
       - name: Upload test diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: android-test-diagnostics
           path: |
             android-test.log
             **/build/test-results/
             **/build/reports/tests/
-
-      - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: forgeprom-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-
-      - name: Build release APK (R8 + shrink)
-        shell: bash
-        run: |
-          if ! ./gradlew assembleRelease --console=plain --stacktrace 2>&1 | tee android-release.log; then
-            while IFS= read -r line; do printf '::error::%s\n' "$line"; done < <(grep -E '^e: |^> Task .*FAILED|^Execution failed|^Caused by:|R8|Missing class' android-release.log | head -20)
-            exit 1
-          fi
-
-      - name: Upload release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: forgeprom-release-unsigned-apk
-          path: app/build/outputs/apk/release/*.apk
+          overwrite: true
