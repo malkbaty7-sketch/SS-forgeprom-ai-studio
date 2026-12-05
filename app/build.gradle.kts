@@ -75,6 +75,30 @@ android {
     }
 }
 
+// Robolectric تنزّل جرّة android-all وقت تشغيل الاختبارات من Maven Central
+// مباشرة (خارج كاش Gradle وآلية إعادة المحاولة فيه)، ما كان يجعل اختبارات
+// الوحدة في CI تفشل أحياناً برسالة:
+//   "Failed to fetch maven artifact org.robolectric:android-all-instrumented:..."
+// الحل: حلّ نفس الـartifact عبر Gradle (فيُخزَّن في كاش setup-gradle بين
+// التشغيلات) وتشغيل Robolectric بوضع offline من نسخة محلية.
+// ملاحظة: رقم الإصدار أدناه يجب أن يطابق ما يتوقعه Robolectric 4.13 لاختبارات
+// SDK 34 ‏(@Config(sdk = [34]))؛ عند ترقية Robolectric حدّثه معه.
+val robolectricAndroidAll = configurations.detachedConfiguration(
+    dependencies.create("org.robolectric:android-all-instrumented:14-robolectric-10818077-i6")
+)
+val copyRobolectricDeps = tasks.register<org.gradle.api.tasks.Copy>("copyRobolectricDeps") {
+    from(robolectricAndroidAll)
+    into(layout.buildDirectory.dir("robolectric-deps"))
+}
+tasks.withType<org.gradle.api.tasks.testing.Test> {
+    dependsOn(copyRobolectricDeps)
+    systemProperty("robolectric.offline", "true")
+    systemProperty(
+        "robolectric.dependency.dir",
+        layout.buildDirectory.dir("robolectric-deps").get().asFile.absolutePath
+    )
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation(project(":core:common"))
