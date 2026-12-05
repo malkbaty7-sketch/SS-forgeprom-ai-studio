@@ -70,7 +70,7 @@ data class EditorFileEntity(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
-/** R8 — تحليلات الصور المحفوظة */
+/** R8 — تحليلات الصور المحفوظة؛ R25 أضاف الحقول المنظمة (عناصر/OCR/لوحة/هندسة). */
 @Entity(tableName = "image_analyses")
 data class ImageAnalysisEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -82,7 +82,14 @@ data class ImageAnalysisEntity(
     val statesJson: String = "[]",
     val assumptionsJson: String = "[]",
     val confidence: Float = 0f,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val elementsJson: String = "[]",
+    val ocrJson: String = "[]",
+    val paletteJson: String = "[]",
+    val geometryJson: String = "{}",
+    val direction: String = "LTR",
+    val isDark: Boolean? = null,
+    val sourceLabel: String = ""
 )
 
 /** R16 — لقطة من نص الموجّه عند كل حفظ، لاستعادة نسخة سابقة. */

@@ -31,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.forgeprom.studio.core.AppContainer
+import com.forgeprom.studio.core.ai.UiAnalysisSerializer
+import com.forgeprom.studio.core.backup.SimpleJson
+import com.forgeprom.studio.core.data.ImageAnalysisEntity
 import com.forgeprom.studio.core.data.PromptEntity
 import com.forgeprom.studio.core.data.ProjectEntity
 import com.forgeprom.studio.core.util.Exporter
@@ -156,6 +159,29 @@ fun ResultScreen(container: AppContainer, onSaved: (Long) -> Unit) {
                                             goal = session.goal, tech = session.tech,
                                             qualityScore = report?.score ?: 0, isImageInspired = session.isImageInspired
                                         ))
+                                        // R25 — حفظ تحليل الصورة المنظم مع المشروع بدل إهماله بعد الاعتماد
+                                        session.imageAnalysis?.let { img ->
+                                            val ui = img.ui
+                                            container.db.imageAnalysisDao().insert(
+                                                ImageAnalysisEntity(
+                                                    projectId = id,
+                                                    screenType = img.screenType,
+                                                    componentsJson = SimpleJson.stringify(img.components),
+                                                    colorsJson = SimpleJson.stringify(img.colors),
+                                                    layout = img.layout,
+                                                    statesJson = SimpleJson.stringify(img.states),
+                                                    assumptionsJson = SimpleJson.stringify(img.assumptions),
+                                                    confidence = img.confidence,
+                                                    elementsJson = if (ui != null) UiAnalysisSerializer.encodeElements(ui.elements) else "[]",
+                                                    ocrJson = if (ui != null) UiAnalysisSerializer.encodeOcr(ui.ocrBlocks) else "[]",
+                                                    paletteJson = if (ui != null) UiAnalysisSerializer.encodePalette(ui.palette) else "[]",
+                                                    geometryJson = if (ui != null) UiAnalysisSerializer.encodeGeometry(ui.geometry) else "{}",
+                                                    direction = ui?.direction?.name ?: "LTR",
+                                                    isDark = ui?.isDark,
+                                                    sourceLabel = ui?.sourceLabel.orEmpty()
+                                                )
+                                            )
+                                        }
                                         id
                                     }
                                     container.logActivity("save", "حفظ موجه في مشروع: " + name)

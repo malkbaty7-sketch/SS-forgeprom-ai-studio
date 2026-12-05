@@ -174,10 +174,9 @@ class ProviderConnector(
                 throw ProviderCallException(ProviderFailureKind.MODEL_UNAVAILABLE, message = "لم يُحدَّد معرّف نموذج الرؤية.")
             }
             val b64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
-            val promptText = buildString {
-                append("حلّل هذه الصورة لواجهة/شاشة واذكر بإيجاز: نوع الشاشة، العناصر المرئية، التخطيط، الألوان الرئيسية، الحالات، والافتراضات.")
-                if (note.isNotBlank()) append("\nملاحظة المستخدم: ").append(note.trim())
-            }
+            // R24 — نفس البرومبت المنظم والمحلل المشترك لكل المزودين (بدل التحليل السطري السابق)
+            val promptText = UiAnalysisParser.PROMPT +
+                if (note.isNotBlank()) "\nملاحظة المستخدم: " + note.trim() else ""
             val base = connection.baseUrl.trim().trimEnd('/')
             val httpReq = when (connection.protocol) {
                 ProviderProtocol.OPENAI_COMPAT -> {
@@ -206,7 +205,12 @@ class ProviderConnector(
                                 JSONObject().put("mimeType", mime).put("data", b64)
                             )
                         )
-                    val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", parts)))
+                    val body = JSONObject()
+                        .put("contents", JSONArray().put(JSONObject().put("parts", parts)))
+                        .put("generationConfig", JSONObject()
+                            .put("responseMimeType", "application/json")
+                            .put("responseSchema", UiAnalysisParser.geminiSchema())
+                            .put("temperature", 0.2))
                     val cleanModel = effectiveModel.removePrefix("models/")
                     Request.Builder()
                         .url("$base/v1beta/models/$cleanModel:generateContent")
@@ -247,20 +251,41 @@ class ProviderConnector(
                     throw ProviderCallException(kind, resp.code, "${kind.defaultMessageAr} (HTTP ${resp.code})")
                 }
                 val text = extractGeneratedText(connection.protocol, raw)
-                val lines = text.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList()
-                ImageAnalysisResult(
-                    screenType = lines.firstOrNull()?.take(80) ?: "تحليل بصري (${connection.name})",
-                    components = lines.drop(1).take(6),
-                    colors = emptyMap(),
-                    layout = lines.drop(1).take(3).joinToString(" · "),
-                    states = emptyList(),
-                    assumptions = listOf("تم التحليل عبر ${connection.name} ($effectiveModel)"),
-                    confidence = 0.85f,
-                    rawText = text
-                )
+                UiAnalysisParser.parse(text, AnalysisSource.CLOUD, "${connection.name} ($effectiveModel)")
+                    ?.toImageAnalysisResult()
+                    ?: run {
+                        // تراجع آمن عند مخطط غير مطابق: تحليل سطري بثقة متواضعة معلنة (لا 0.85 ثابتة)
+                        val lines = text.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList()
+                        ImageAnalysisResult(
+                            screenType = lines.firstOrNull()?.take(80) ?: "تحليل بصري (${connection.name})",
+                            components = lines.drop(1).take(6),
+                            colors = emptyMap(),
+                            layout = lines.drop(1).take(3).joinToString(" · "),
+                            states = emptyList(),
+                            assumptions = listOf(
+                                "رد المزود لم يطابق المخطط المنظم؛ عُرض كتحليل سطري احتياطي.",
+                                "تم التحليل عبر ${connection.name} ($effectiveModel)"
+                            ),
+                            confidence = 0.5f,
+                            rawText = text
+                        )
+                    }
             }
         }
     }
+
+    /** R24 — واجهة التحليل المنظم الكامل عبر اتصال مزود مضبوط. */
+    suspend fun analyzeUiImageWithConnection(
+        connection: ProviderConnection,
+        apiKey: String,
+        model: String,
+        bytes: ByteArray,
+        mime: String,
+        note: String
+    ): Result<UiAnalysisResult> =
+        analyzeImageWithConnection(connection, apiKey, model, bytes, mime, note).map { result ->
+            result.ui ?: result.toUiAnalysis(AnalysisSource.CLOUD, "${connection.name} (${model.ifBlank { connection.defaultModel }})")
+        }
 
     override suspend fun generate(
         connection: ProviderConnection,

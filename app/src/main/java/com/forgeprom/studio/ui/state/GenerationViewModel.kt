@@ -78,7 +78,8 @@ class GenerationViewModel(private val container: AppContainer) : ViewModel() {
                     tech = container.session.tech,
                     projectContext = container.session.imageAnalysis?.generationContext().orEmpty(),
                     promptLanguage = language,
-                    isImageInspired = container.session.isImageInspired
+                    isImageInspired = container.session.isImageInspired,
+                    uiSpec = container.session.imageAnalysis?.ui
                 )
                 val text = StringBuilder()
                 engine.stream(request).collect { event ->
@@ -100,7 +101,8 @@ class GenerationViewModel(private val container: AppContainer) : ViewModel() {
                 // Honest fallback: preserve the local-first path when a cloud
                 // provider cannot serve the request.
                 val local = PromptBuilder.build(
-                    draft, container.session.tech, language, container.session.isImageInspired
+                    draft, container.session.tech, language, container.session.isImageInspired,
+                    container.session.imageAnalysis?.ui
                 )
                 _state.value = _state.value.copy(
                     error = "تعذر المحرك الافتراضي (" + (e.message ?: "") + ") — تم التوليد بالمحرك المحلي القاعدي."

@@ -1,32 +1,54 @@
 package com.forgeprom.studio.domain
 
+import com.forgeprom.studio.core.ai.ElementState
+import com.forgeprom.studio.core.ai.LayoutDirection
+import com.forgeprom.studio.core.ai.UiAnalysisResult
 import com.forgeprom.studio.core.settings.PromptLanguage
 
 /**
  * R7 — مولد البرومبتات: 12 قسماً إلزامياً بثلاث لغات ناتج.
  * يتضمن قيود منع تضخم الكود — ميزة أساسية وليست اختيارية.
+ * R27 — عند توفر تحليل واجهة منظم [uiSpec]، يُحقن قسم "مواصفات الواجهة"
+ * بالعناصر التقنية والمواضع النسبية ولوحة الألوان والنصوص المقروءة.
  */
 object PromptBuilder {
 
     /** بناء البرومبت الكامل من مسودة معتمدة */
-    fun build(draft: AnalysisDraft, tech: String, language: PromptLanguage, isImageInspired: Boolean): String {
+    fun build(
+        draft: AnalysisDraft,
+        tech: String,
+        language: PromptLanguage,
+        isImageInspired: Boolean,
+        uiSpec: UiAnalysisResult? = null
+    ): String {
         return when (language) {
-            PromptLanguage.EN -> buildEnglish(draft, tech, isImageInspired)
-            PromptLanguage.DUAL -> buildDual(draft, tech, isImageInspired)
-            else -> buildArabic(draft, tech, isImageInspired)
+            PromptLanguage.EN -> buildEnglish(draft, tech, isImageInspired, uiSpec)
+            PromptLanguage.DUAL -> buildDual(draft, tech, isImageInspired, uiSpec)
+            else -> buildArabic(draft, tech, isImageInspired, uiSpec)
         }
     }
 
     /** البرومبت ثنائي اللغة: إنجليزي تقني + ملخص عربي */
-    fun buildDual(draft: AnalysisDraft, tech: String, isImageInspired: Boolean): String {
-        return buildEnglish(draft, tech, isImageInspired) + "\n\n" +
+    fun buildDual(
+        draft: AnalysisDraft,
+        tech: String,
+        isImageInspired: Boolean,
+        uiSpec: UiAnalysisResult? = null
+    ): String {
+        return buildEnglish(draft, tech, isImageInspired, uiSpec) + "\n\n" +
             "═══ ملخص عربي ═══\n" +
-            buildArabic(draft, tech, isImageInspired)
+            buildArabic(draft, tech, isImageInspired, uiSpec)
     }
 
-    private fun buildArabic(draft: AnalysisDraft, tech: String, isImageInspired: Boolean): String {
+    private fun buildArabic(
+        draft: AnalysisDraft,
+        tech: String,
+        isImageInspired: Boolean,
+        uiSpec: UiAnalysisResult?
+    ): String {
         val techLine = if (tech.isBlank() || tech == "اقترح لي") "اقترح التقنية الأنسب لطبيعة المشروع"
         else "التقنية المستهدفة: " + tech
+        val uiSpecBlock = formatUiSpecAr(uiSpec)
 
         return """
 الدور:
@@ -54,7 +76,7 @@ ${if (draft.assumptions.isEmpty()) "- لا افتراضات: الوصف كان �
 مواصفات الواجهة:
 - تخطيط واضح متجاوب مع الموبايل والتابلت والحاسوب
 - دعم العربية واتجاه RTL والنص المختلط
-- أحجام لمس مناسبة ومسافات متناسقة
+- أحجام لمس مناسبة ومسافات متناسقة$uiSpecBlock
 
 الحالات الإلزامية:
 - تحميل | خطأ (مع رسالة وسبيل إعادة محاولة) | فراغ | نجاح
@@ -88,9 +110,15 @@ ${if (draft.assumptions.isEmpty()) "- لا افتراضات: الوصف كان �
 """.trim()
     }
 
-    private fun buildEnglish(draft: AnalysisDraft, tech: String, isImageInspired: Boolean): String {
+    private fun buildEnglish(
+        draft: AnalysisDraft,
+        tech: String,
+        isImageInspired: Boolean,
+        uiSpec: UiAnalysisResult?
+    ): String {
         val techLine = if (tech.isBlank() || tech == "اقترح لي") "Suggest the most suitable stack"
         else "Target stack: " + tech
+        val uiSpecBlock = formatUiSpecEn(uiSpec)
 
         return """
 ROLE:
@@ -118,7 +146,7 @@ TECH STACK:
 UI SPECIFICATION:
 - Clear responsive layout for mobile, tablet, and desktop
 - Arabic-first with RTL support and mixed-script text
-- Proper touch targets and consistent spacing
+- Proper touch targets and consistent spacing$uiSpecBlock
 
 REQUIRED STATES:
 - loading | error (with message + retry) | empty | success
@@ -176,5 +204,65 @@ OUTPUT FORMAT:
             }
         }
         return prompt + "\n\n═══ إصلاح تلقائي — أقسام ناقصة أضيفت ═══\n" + additions
+    }
+
+    private fun formatUiSpecAr(ui: UiAnalysisResult?): String {
+        if (ui == null) return ""
+        val sb = StringBuilder()
+        sb.append("\n- شاشة مستوحاة: ").append(ui.screenType)
+            .append(" | الاتجاه: ").append(if (ui.direction == LayoutDirection.RTL) "RTL (من اليمين لليسار)" else "LTR")
+        ui.isDark?.let { sb.append(" | النمط: ").append(if (it) "داكن" else "فاتح") }
+        if (ui.palette.isNotEmpty()) {
+            sb.append("\n- لوحة الألوان (استلهام تقريبي): ")
+            sb.append(ui.palette.joinToString("، ") { "${it.role.labelAr}=${it.hex} (${it.coveragePercent.toInt()}%)" })
+        }
+        val ordered = ui.elementsInReadingOrder().take(25)
+        if (ordered.isNotEmpty()) {
+            sb.append("\n- عناصر الواجهة المكتشفة (Compose / موضع نسبي 0..1000):")
+            ordered.forEach { el ->
+                sb.append("\n  * ").append(el.type.technicalLabel)
+                    .append(" [").append(el.bounds.x1).append(",").append(el.bounds.y1)
+                    .append("..").append(el.bounds.x2).append(",").append(el.bounds.y2).append("]")
+                el.text?.takeIf { it.isNotBlank() }?.let { sb.append(" نص=\"").append(it.take(60)).append("\"") }
+                el.icon?.takeIf { it.isNotBlank() }?.let { sb.append(" أيقونة=").append(it) }
+                if (el.state != ElementState.NONE) sb.append(" حالة=").append(el.state.labelAr)
+                sb.append(" (ثقة ").append((el.confidence * 100).toInt()).append("%)")
+            }
+        }
+        ui.geometry.bodyTextSp?.let { body ->
+            sb.append("\n- سلم الطباعة التقديري: نص المتن ~").append(body).append("sp")
+            ui.geometry.headingTextSp?.let { h -> sb.append("، العناوين ~").append(h).append("sp") }
+        }
+        return sb.toString()
+    }
+
+    private fun formatUiSpecEn(ui: UiAnalysisResult?): String {
+        if (ui == null) return ""
+        val sb = StringBuilder()
+        sb.append("\n- Inspired screen: ").append(ui.screenType)
+            .append(" | Direction: ").append(ui.direction.name)
+        ui.isDark?.let { sb.append(" | Theme: ").append(if (it) "dark" else "light") }
+        if (ui.palette.isNotEmpty()) {
+            sb.append("\n- Color palette (approximate inspiration): ")
+            sb.append(ui.palette.joinToString(", ") { "${it.role.name}=${it.hex} (${it.coveragePercent.toInt()}%)" })
+        }
+        val ordered = ui.elementsInReadingOrder().take(25)
+        if (ordered.isNotEmpty()) {
+            sb.append("\n- Detected UI elements (Compose / normalized bounds 0..1000):")
+            ordered.forEach { el ->
+                sb.append("\n  * ").append(el.type.technicalLabel)
+                    .append(" [").append(el.bounds.x1).append(",").append(el.bounds.y1)
+                    .append("..").append(el.bounds.x2).append(",").append(el.bounds.y2).append("]")
+                el.text?.takeIf { it.isNotBlank() }?.let { sb.append(" text=\"").append(it.take(60)).append("\"") }
+                el.icon?.takeIf { it.isNotBlank() }?.let { sb.append(" icon=").append(it) }
+                if (el.state != ElementState.NONE) sb.append(" state=").append(el.state.name)
+                sb.append(" (conf ").append((el.confidence * 100).toInt()).append("%)")
+            }
+        }
+        ui.geometry.bodyTextSp?.let { body ->
+            sb.append("\n- Estimated type scale: body ~").append(body).append("sp")
+            ui.geometry.headingTextSp?.let { h -> sb.append(", heading ~").append(h).append("sp") }
+        }
+        return sb.toString()
     }
 }

@@ -29,7 +29,7 @@ object FeatureRegistry {
         Feature("PROMPT.BUILDER", "مولد البرومبتات 12 قسماً بثلاث لغات", "R7", true, "مكتمل"),
         Feature("QUALITY.CHECK", "فحص الجودة 14 عنصراً + إصلاح تلقائي", "R9", true, "مكتمل"),
         Feature("CRITIQUE", "النقد والاقتراح", "R9", true, "مكتمل"),
-        Feature("IMAGE.ANALYZE", "تحليل صور الواجهات", "R8", true, "تحليل بصري محلي محدود، أو Gemini اختياري بموافقة صريحة"),
+        Feature("IMAGE.ANALYZE", "تحليل صور الواجهات المنظم", "R22-R28", true, "نموذج شجري (عناصر بمواضع نسبية، ألوان بأدوار، OCR لاتيني محلي وعربي سحابي بموافقة صريحة، تسوية محلي+سحابي، وهيكل Compose تقني للاستلهام)"),
         Feature("AI.CLOUD.GEMINI", "محرك Gemini السحابي", "R5", true, "جاهز بعد إدخال المفتاح ومنح الموافقة"),
         Feature("AI.CLOUD.OPENAI", "محرك متوافق OpenAI", "R5", true, "جاهز بعد إدخال المفتاح ومنح الموافقة"),
         Feature("EXPORT.SHARE", "تصدير TXT/MD/JSON ومشاركة ونسخ", "R10", true, "مكتمل — UTF-8 مع سلامة العربية"),
