@@ -43,7 +43,7 @@ internal object LocalImageAnalyzer {
                 visionText.textBlocks.flatMap { block ->
                     val lines = block.lines.takeIf { it.isNotEmpty() }?.let { ls ->
                         ls.map { line -> Triple(line.text, line.boundingBox, line.confidence) }
-                    } ?: listOf(Triple(block.text, block.boundingBox, block.confidence))
+                    } ?: listOf(Triple(block.text, block.boundingBox, 0.75f))
                     lines.mapNotNull { (text, rect, conf) ->
                         val clean = text.trim()
                         if (clean.isEmpty() || rect == null) null else OcrBlock(
@@ -157,9 +157,8 @@ internal object LocalImageAnalyzer {
             }
             inside.forEach { claimed += it }
             if (inside.isEmpty()) el else el.copy(
-                text = inside.map { ocr[it].text }
-                    .sortedWith(compareBy({ ocr[it].bounds.y1 }, { ocr[it].bounds.x1 }))
-                    .joinToString(" ").take(120)
+                text = inside.sortedWith(compareBy({ ocr[it].bounds.y1 }, { ocr[it].bounds.x1 }))
+                    .joinToString(" ") { ocr[it].text }.take(120)
             )
         }
         val standalone = ocr.mapIndexedNotNull { idx, block ->
