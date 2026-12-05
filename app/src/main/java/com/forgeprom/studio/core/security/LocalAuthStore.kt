@@ -41,6 +41,14 @@ class LocalAuthStore private constructor(
 
     fun hasAccount(): Boolean = prefs.contains(KEY_EMAIL)
 
+    fun isSignedIn(): Boolean = prefs.getBoolean(KEY_SIGNED_IN, false) && hasAccount()
+
+    fun savedEmail(): String? = prefs.getString(KEY_EMAIL, null)
+
+    fun signOut() {
+        prefs.edit().putBoolean(KEY_SIGNED_IN, false).apply()
+    }
+
     @Synchronized
     fun createAccount(email: String, password: CharArray): Result<Unit> = try {
         runCatching {
@@ -51,6 +59,7 @@ class LocalAuthStore private constructor(
                 .putString(KEY_EMAIL, email.trim().lowercase(Locale.ROOT))
                 .putString(KEY_SALT, salt.toHex())
                 .putString(KEY_HASH, hash.toHex())
+                .putBoolean(KEY_SIGNED_IN, true)
                 .commit()) { "تعذر حفظ الحساب بأمان." }
         }
     } finally {
@@ -63,7 +72,11 @@ class LocalAuthStore private constructor(
             val salt = prefs.getString(KEY_SALT, null)?.hexToBytes() ?: return@runCatching false
             val expected = prefs.getString(KEY_HASH, null)?.hexToBytes() ?: return@runCatching false
             if (!savedEmail.equals(email.trim(), ignoreCase = true)) return@runCatching false
-            MessageDigest.isEqual(expected, derive(password, salt))
+            val ok = MessageDigest.isEqual(expected, derive(password, salt))
+            if (ok) {
+                prefs.edit().putBoolean(KEY_SIGNED_IN, true).commit()
+            }
+            ok
         }
     } finally {
         password.fill('\u0000')
@@ -89,6 +102,7 @@ class LocalAuthStore private constructor(
         private const val KEY_EMAIL = "email"
         private const val KEY_SALT = "password_salt"
         private const val KEY_HASH = "password_hash"
+        private const val KEY_SIGNED_IN = "signed_in"
         private const val SALT_BYTES = 16
         private const val HASH_BITS = 256
         private const val PBKDF2_ITERATIONS = 210_000
