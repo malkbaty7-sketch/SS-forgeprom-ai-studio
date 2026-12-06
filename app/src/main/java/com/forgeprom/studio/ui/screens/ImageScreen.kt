@@ -74,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.forgeprom.studio.core.AppContainer
 import com.forgeprom.studio.core.ai.AnalysisSource
@@ -253,7 +254,11 @@ fun ImageScreen(
     onUseAnalysis: () -> Unit,
     onBack: () -> Unit = {}
 ) {
-    val settings by container.settings.settings.collectAsStateWithLifecycle(initial = AppSettings())
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val settings by container.settings.settings.collectAsStateWithLifecycle(
+        initialValue = AppSettings(),
+        lifecycle = lifecycleOwner.lifecycle
+    )
     val hubState by container.providerConnections.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current

@@ -50,6 +50,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.forgeprom.studio.R
 import com.forgeprom.studio.core.AppContainer
@@ -304,8 +305,10 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                                     )
                                 }
                                 composable(Destinations.RESULT) {
+                                    val lifecycleOwner = LocalLifecycleOwner.current
                                     val settings by container.settings.settings.collectAsStateWithLifecycle(
-                                        initial = AppSettings()
+                                        initialValue = AppSettings(),
+                                        lifecycle = lifecycleOwner.lifecycle
                                     )
                                     ResultScreen(
                                         container = container,
