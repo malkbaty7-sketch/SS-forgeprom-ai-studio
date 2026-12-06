@@ -130,6 +130,7 @@ import com.forgeprom.studio.ui.components.liquidGlassSwitchColors
 import com.forgeprom.studio.ui.components.liquidGlassTextFieldColors
 import com.forgeprom.studio.ui.i18n.Text as LocalizedText
 import com.forgeprom.studio.ui.theme.DarkLiquidGlassColors
+import com.forgeprom.studio.ui.theme.GlassStyle
 import com.forgeprom.studio.ui.theme.LightLiquidGlassColors
 import com.forgeprom.studio.ui.theme.LiquidGlassColors
 import com.forgeprom.studio.ui.theme.LiquidGlassTheme
@@ -402,6 +403,56 @@ private fun SettingsGlassPane(
                 selected = settings.themeMode,
                 onSelect = { mode -> scope.launch { container.settings.setThemeMode(mode) } }
             )
+            LocalizedText(
+                text = "نمط الزجاج",
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.textSecondary
+            )
+            LiquidGlassSegmentedControl(
+                segments = listOf(
+                    LiquidGlassSegment(GlassStyle.LIQUID_GLASS, "زجاج سائل"),
+                    LiquidGlassSegment(GlassStyle.SIMPLE_OPAQUE, "معتم بسيط")
+                ),
+                selected = if (settings.simpleOpaqueGlass) {
+                    GlassStyle.SIMPLE_OPAQUE
+                } else {
+                    GlassStyle.LIQUID_GLASS
+                },
+                onSelect = { style ->
+                    scope.launch {
+                        container.settings.setSimpleOpaqueGlass(style == GlassStyle.SIMPLE_OPAQUE)
+                    }
+                }
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    LocalizedText(
+                        text = "تقليل الشفافية",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.textPrimary
+                    )
+                    LocalizedText(
+                        text = "يستبدل التمويه الشفاف بأسطح واضحة لتسهيل القراءة وتوفير الطاقة.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary
+                    )
+                }
+                Switch(
+                    checked = settings.reduceTransparency,
+                    colors = liquidGlassSwitchColors(),
+                    modifier = Modifier.semantics {
+                        contentDescription = "تقليل الشفافية"
+                    },
+                    onCheckedChange = { enabled ->
+                        scope.launch { container.settings.setReduceTransparency(enabled) }
+                    }
+                )
+            }
         }
 
         // لغة الواجهة

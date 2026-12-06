@@ -43,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -241,9 +240,9 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                                         },
                                         label = { Text(tab.label) },
                                         colors = NavigationRailItemDefaults.colors(
-                                            selectedIconColor = if (colors.isDark) Color.White else colors.accentPrimary,
+                                            selectedIconColor = colors.activePillText,
                                             selectedTextColor = colors.textPrimary,
-                                            indicatorColor = colors.glassDockIndicator,
+                                            indicatorColor = colors.activePillBg,
                                             unselectedIconColor = colors.iconMuted,
                                             unselectedTextColor = colors.textSecondary
                                         )

@@ -125,11 +125,12 @@ fun LiquidGlassSurface(
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     hazeState: HazeState? = LocalLiquidHazeState.current,
-    blurEnabled: Boolean = LiquidGlassTheme.state.blurEnabled,
+    blurEnabled: Boolean = LiquidGlassTheme.state.effectiveBlurEnabled,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable BoxScope.() -> Unit
 ) {
     val colors = LiquidGlassTheme.colors
+    val isOpaqueMode = LiquidGlassTheme.state.isOpaqueMode
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -184,7 +185,7 @@ fun LiquidGlassSurface(
     )
     val sheenBrush = LiquidGlassTheme.glassSheenBrush(colors, intensity = sheenIntensity)
 
-    val backdropModifier = if (hazeState != null && blurEnabled) {
+    val backdropModifier = if (hazeState != null && blurEnabled && !isOpaqueMode) {
         val style = LiquidGlassTheme.hazeStyle(
             colors = colors,
             tintColor = containerColor.copy(alpha = liveTintAlpha),
@@ -257,7 +258,9 @@ fun LiquidGlassSurface(
                         center = center
                     )
                 }
-                drawRect(brush = sheenBrush)
+                if (!isOpaqueMode) {
+                    drawRect(brush = sheenBrush)
+                }
             }
             .border(BorderStroke(borderWidth, borderBrush), shape)
             .then(clickModifier)
@@ -324,18 +327,21 @@ fun LiquidGlassCapsule(
     onClick: (() -> Unit)? = null
 ) {
     val colors = LiquidGlassTheme.colors
-    val accent = accentColor ?: colors.accentPrimary
+    val useLimeActive = selected && accentColor == null
+    val accent = accentColor ?: colors.actionBlue
     val bgColor by animateColorAsState(
         targetValue = when {
-            selected -> accent.copy(alpha = if (colors.isDark) 0.32f else 0.18f)
-            else -> colors.glassChip
+            useLimeActive -> colors.activePillBg
+            selected -> accent.copy(alpha = if (colors.isDark) 0.36f else 0.22f)
+            else -> colors.inactivePillBg
         },
         animationSpec = tween(200),
         label = "capsule-bg"
     )
     val borderColor by animateColorAsState(
         targetValue = when {
-            selected -> accent.copy(alpha = if (colors.isDark) 0.68f else 0.48f)
+            useLimeActive -> colors.activePillBg
+            selected -> accent.copy(alpha = if (colors.isDark) 0.72f else 0.52f)
             else -> colors.borderSubtle
         },
         animationSpec = tween(200),
@@ -344,6 +350,7 @@ fun LiquidGlassCapsule(
     val contentColor by animateColorAsState(
         targetValue = when {
             !enabled -> colors.textMuted.copy(alpha = 0.6f)
+            useLimeActive -> colors.activePillText
             selected -> if (colors.isDark) Color.White else accent
             else -> colors.textSecondary
         },
@@ -407,8 +414,11 @@ fun LiquidGlassCapsule(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(
-                        if (selected) accent.copy(alpha = if (colors.isDark) 0.45f else 0.22f)
-                        else colors.divider
+                        when {
+                            useLimeActive -> colors.activePillText.copy(alpha = 0.14f)
+                            selected -> accent.copy(alpha = if (colors.isDark) 0.45f else 0.22f)
+                            else -> colors.divider
+                        }
                     )
                     .padding(horizontal = 6.dp, vertical = 1.dp),
                 contentAlignment = Alignment.Center
@@ -457,27 +467,19 @@ fun <T> LiquidGlassSegmentedControl(
             segments.forEach { segment ->
                 val isSelected = segment.value == selected
                 val pillColor by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        if (colors.isDark) colors.glassElevated else Color.White.copy(alpha = 0.94f)
-                    } else {
-                        Color.Transparent
-                    },
+                    targetValue = if (isSelected) colors.activePillBg else Color.Transparent,
                     animationSpec = tween(220),
                     label = "segment-pill"
                 )
                 val labelColor by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        if (colors.isDark) Color.White else colors.accentPrimary
-                    } else {
-                        colors.textSecondary
-                    },
+                    targetValue = if (isSelected) colors.activePillText else colors.textSecondary,
                     animationSpec = tween(220),
                     label = "segment-label"
                 )
                 val borderMod = if (isSelected) {
                     Modifier.border(
-                        width = 1.dp,
-                        brush = LiquidGlassTheme.specularBorderBrush(colors, highlighted = true),
+                        width = 0.85.dp,
+                        color = Color.White.copy(alpha = if (colors.isDark) 0.40f else 0.70f),
                         shape = CircleShape
                     )
                 } else {
@@ -521,7 +523,7 @@ fun <T> LiquidGlassSegmentedControl(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .background(
-                                        if (isSelected) colors.accentPrimary.copy(alpha = if (colors.isDark) 0.35f else 0.14f)
+                                        if (isSelected) colors.activePillText.copy(alpha = 0.14f)
                                         else colors.divider
                                     )
                                     .padding(horizontal = 5.dp, vertical = 1.dp)
@@ -1097,13 +1099,14 @@ fun LiquidGlassTopBar(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     hazeState: HazeState? = LocalLiquidHazeState.current,
-    blurEnabled: Boolean = LiquidGlassTheme.state.blurEnabled,
+    blurEnabled: Boolean = LiquidGlassTheme.state.effectiveBlurEnabled,
     onBack: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null
 ) {
     val colors = LiquidGlassTheme.colors
-    val topBarBackdrop = if (hazeState != null && blurEnabled) {
+    val isOpaqueMode = LiquidGlassTheme.state.isOpaqueMode
+    val topBarBackdrop = if (hazeState != null && blurEnabled && !isOpaqueMode) {
         val style = LiquidGlassTheme.hazeStyle(
             colors = colors,
             tintColor = colors.glassTopBar.copy(alpha = if (colors.isDark) 0.52f else 0.62f),
@@ -1214,7 +1217,7 @@ fun LiquidGlassFloatingBar(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = LocalLiquidHazeState.current,
-    blurEnabled: Boolean = LiquidGlassTheme.state.blurEnabled
+    blurEnabled: Boolean = LiquidGlassTheme.state.effectiveBlurEnabled
 ) {
     val colors = LiquidGlassTheme.colors
     Box(
@@ -1242,16 +1245,12 @@ fun LiquidGlassFloatingBar(
                 items.forEach { item ->
                     val isSelected = currentRoute == item.route
                     val indicatorColor by animateColorAsState(
-                        targetValue = if (isSelected) colors.glassDockIndicator else Color.Transparent,
+                        targetValue = if (isSelected) colors.activePillBg else Color.Transparent,
                         animationSpec = tween(220),
                         label = "dock-indicator"
                     )
                     val tint by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            if (colors.isDark) Color.White else colors.accentPrimary
-                        } else {
-                            colors.iconMuted
-                        },
+                        targetValue = if (isSelected) colors.activePillText else colors.iconMuted,
                         animationSpec = tween(220),
                         label = "dock-tint"
                     )
@@ -1309,7 +1308,7 @@ fun LiquidGlassFloatingBar(
                                         modifier = Modifier
                                             .size(8.dp)
                                             .clip(CircleShape)
-                                            .background(colors.accentCyan)
+                                            .background(if (isSelected) colors.actionBlue else colors.activePillBg)
                                     )
                                 }
                             }

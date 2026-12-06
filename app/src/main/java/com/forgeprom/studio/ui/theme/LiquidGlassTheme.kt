@@ -32,8 +32,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.forgeprom.studio.core.settings.ThemeMode
@@ -46,9 +48,123 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+/** وضع المظهر في واجهة Liquid Glass. */
+enum class AppThemeMode { DARK, LIGHT, AUTO }
+
+/** نمط الأسطح: زجاج سائل مع تمويه خلفي أو أسطح معتمة بسيطة. */
+enum class GlassStyle { LIQUID_GLASS, SIMPLE_OPAQUE }
+
+fun AppThemeMode.toThemeMode(): ThemeMode = when (this) {
+    AppThemeMode.DARK -> ThemeMode.DARK
+    AppThemeMode.LIGHT -> ThemeMode.LIGHT
+    AppThemeMode.AUTO -> ThemeMode.SYSTEM
+}
+
+fun ThemeMode.toAppThemeMode(): AppThemeMode = when (this) {
+    ThemeMode.DARK -> AppThemeMode.DARK
+    ThemeMode.LIGHT -> AppThemeMode.LIGHT
+    ThemeMode.SYSTEM -> AppThemeMode.AUTO
+}
+
 /**
- * لوحة ألوان Liquid Glass — مصممة بعمق زجاجي متعدد الطبقات وحواف انعكاسية
- * متناغمة مع هوية Forgeprom (بنفسجي ملكي، أزرق ياقوتي، سماوي ضبابي، ولمسة ذهبية).
+ * لوحة ألوان Liquid Glass الموحّدة — التدرج الشبكي البنفسجي العميق، الكبسولة النشطة
+ * باللون الأصفر الليموني، وألوان بطاقات البينتو (زمردي، أزرق، بنفسجي، ذهبي).
+ */
+@Immutable
+data class LiquidGlassPalette(
+    val isDark: Boolean,
+    val glassStyle: GlassStyle,
+    val reduceTransparency: Boolean,
+    val bgTop: Color,
+    val bgMiddle: Color,
+    val bgBottom: Color,
+    val accentGlow: Color,
+    val glassSurface: Color,
+    val glassBorderTop: Color,
+    val glassBorderBottom: Color,
+    val activePillBg: Color,
+    val activePillText: Color,
+    val inactivePillBg: Color,
+    val primaryText: Color,
+    val secondaryText: Color,
+    // ألوان بطاقات البينتو
+    val bentoEmerald: Color,
+    val bentoBlue: Color,
+    val bentoPurple: Color,
+    val bentoGold: Color,
+    val actionBlue: Color
+)
+
+val DarkLiquidPalette = LiquidGlassPalette(
+    isDark = true,
+    glassStyle = GlassStyle.LIQUID_GLASS,
+    reduceTransparency = false,
+    bgTop = Color(0xFF140D2C),
+    bgMiddle = Color(0xFF2B1354),
+    bgBottom = Color(0xFF17225A),
+    accentGlow = Color(0xFF5A239E),
+    glassSurface = Color(0x38281D4D),
+    glassBorderTop = Color(0x55FFFFFF),
+    glassBorderBottom = Color(0x14FFFFFF),
+    activePillBg = Color(0xFFE9F07E), // الأصفر الليموني المميز للتبويب النشط
+    activePillText = Color(0xFF19152E),
+    inactivePillBg = Color(0x454A2B8A),
+    primaryText = Color(0xFFFFFFFF),
+    secondaryText = Color(0xFFB7B1CE),
+    bentoEmerald = Color(0xCC187E71),
+    bentoBlue = Color(0xCC296CE0),
+    bentoPurple = Color(0xCC5D47D6),
+    bentoGold = Color(0xCC9E7D1D),
+    actionBlue = Color(0xFF2882EB)
+)
+
+val LightLiquidPalette = LiquidGlassPalette(
+    isDark = false,
+    glassStyle = GlassStyle.LIQUID_GLASS,
+    reduceTransparency = false,
+    bgTop = Color(0xFFF3EEFF),
+    bgMiddle = Color(0xFFE6E9FF),
+    bgBottom = Color(0xFFF8F9FF),
+    accentGlow = Color(0xFFD5C2FF),
+    glassSurface = Color(0xB8FFFFFF),
+    glassBorderTop = Color(0xE6FFFFFF),
+    glassBorderBottom = Color(0x33705CE6),
+    activePillBg = Color(0xFFE3EC63),
+    activePillText = Color(0xFF1A1633),
+    inactivePillBg = Color(0x66DCD2FA),
+    primaryText = Color(0xFF19152E),
+    secondaryText = Color(0xFF595375),
+    bentoEmerald = Color(0xE6229A8A),
+    bentoBlue = Color(0xE63B7FF0),
+    bentoPurple = Color(0xE66D57E6),
+    bentoGold = Color(0xE6B59124),
+    actionBlue = Color(0xFF247CE6)
+)
+
+val LocalLiquidPalette = staticCompositionLocalOf { DarkLiquidPalette }
+
+/** يحسب [LiquidGlassPalette] الفعّالة مع مراعاة [GlassStyle.SIMPLE_OPAQUE] وتقليل الشفافية. */
+fun resolveLiquidPalette(
+    isDark: Boolean,
+    glassStyle: GlassStyle = GlassStyle.LIQUID_GLASS,
+    reduceTransparency: Boolean = false
+): LiquidGlassPalette {
+    val base = if (isDark) DarkLiquidPalette else LightLiquidPalette
+    val opaque = glassStyle == GlassStyle.SIMPLE_OPAQUE || reduceTransparency
+    return base.copy(
+        glassStyle = glassStyle,
+        reduceTransparency = reduceTransparency,
+        glassSurface = if (opaque) {
+            if (isDark) Color(0xFF211A3D) else Color(0xFFFFFFFF)
+        } else {
+            base.glassSurface
+        }
+    )
+}
+
+/**
+ * لوحة الرموز الموسّعة لمكوّنات Liquid Glass — مبنية مباشرة فوق [LiquidGlassPalette]
+ * لضمان تطابق كامل بين جميع المكوّنات والشاشات وبطاقات البينتو.
  */
 @Immutable
 data class LiquidGlassColors(
@@ -100,106 +216,170 @@ data class LiquidGlassColors(
     val warning: Color,
     val warningContainer: Color,
     val danger: Color,
-    val dangerContainer: Color
+    val dangerContainer: Color,
+    // رموز الكبسولة النشطة وبطاقات البينتو المباشرة
+    val activePillBg: Color,
+    val activePillText: Color,
+    val inactivePillBg: Color,
+    val bentoEmerald: Color,
+    val bentoBlue: Color,
+    val bentoPurple: Color,
+    val bentoGold: Color,
+    val actionBlue: Color
 )
 
 val LightLiquidGlassColors = LiquidGlassColors(
     isDark = false,
-    canvasBase = Color(0xFFF3F1FA),
-    meshPrimary = Color(0xFFA78BFA).copy(alpha = 0.34f),
-    meshSecondary = Color(0xFF60A5FA).copy(alpha = 0.28f),
-    meshTertiary = Color(0xFF38BDF8).copy(alpha = 0.20f),
-    meshWarmGlow = Color(0xFFFCD34D).copy(alpha = 0.16f),
-    meshAtmosphereTop = Color(0xFFFFFFFF).copy(alpha = 0.55f),
-    meshAtmosphereBottom = Color(0xFFE5DEF7).copy(alpha = 0.45f),
-    glassUltraThin = Color(0xFFFFFFFF).copy(alpha = 0.46f),
-    glassSurface = Color(0xFFFFFFFF).copy(alpha = 0.68f),
-    glassElevated = Color(0xFFFFFFFF).copy(alpha = 0.82f),
-    glassTinted = Color(0xFFEDE9FE).copy(alpha = 0.72f),
-    glassDock = Color(0xFFFBF9FF).copy(alpha = 0.84f),
-    glassDockIndicator = Color(0xFF5B21B6).copy(alpha = 0.14f),
-    glassTopBar = Color(0xFFF8F6FD).copy(alpha = 0.78f),
-    glassInput = Color(0xFFFFFFFF).copy(alpha = 0.74f),
-    glassChip = Color(0xFFFFFFFF).copy(alpha = 0.58f),
-    glassChipSelected = Color(0xFF5B21B6).copy(alpha = 0.16f),
-    glassDialog = Color(0xFFF9F7FE).copy(alpha = 0.96f),
-    specularTop = Color(0xFFFFFFFF).copy(alpha = 0.96f),
-    specularMid = Color(0xFFDDD6FE).copy(alpha = 0.28f),
-    specularBottom = Color(0xFF5B21B6).copy(alpha = 0.16f),
-    sheenTop = Color(0xFFFFFFFF).copy(alpha = 0.50f),
+    canvasBase = LightLiquidPalette.bgTop,
+    meshPrimary = LightLiquidPalette.accentGlow.copy(alpha = 0.42f),
+    meshSecondary = LightLiquidPalette.bentoBlue.copy(alpha = 0.16f),
+    meshTertiary = LightLiquidPalette.bentoEmerald.copy(alpha = 0.14f),
+    meshWarmGlow = LightLiquidPalette.bentoGold.copy(alpha = 0.12f),
+    meshAtmosphereTop = LightLiquidPalette.bgMiddle,
+    meshAtmosphereBottom = LightLiquidPalette.bgBottom,
+    glassUltraThin = Color(0x88FFFFFF),
+    glassSurface = LightLiquidPalette.glassSurface,
+    glassElevated = Color(0xDBFFFFFF),
+    glassTinted = Color(0xCCECE4FF),
+    glassDock = Color(0xDEFAF8FF),
+    glassDockIndicator = LightLiquidPalette.activePillBg,
+    glassTopBar = Color(0xCCF3EEFF),
+    glassInput = Color(0xCCFFFFFF),
+    glassChip = LightLiquidPalette.inactivePillBg,
+    glassChipSelected = LightLiquidPalette.activePillBg,
+    glassDialog = Color(0xF7F8F6FF),
+    specularTop = LightLiquidPalette.glassBorderTop,
+    specularMid = Color(0x55DCD2FA),
+    specularBottom = LightLiquidPalette.glassBorderBottom,
+    sheenTop = Color(0xFFFFFFFF).copy(alpha = 0.48f),
     sheenBottom = Color(0xFFFFFFFF).copy(alpha = 0.04f),
-    borderSubtle = Color(0xFF5B21B6).copy(alpha = 0.12f),
-    borderAccent = Color(0xFF6D28D9).copy(alpha = 0.42f),
-    divider = Color(0xFF5B21B6).copy(alpha = 0.10f),
-    shadowColor = Color(0xFF2E1065).copy(alpha = 0.14f),
-    textPrimary = Color(0xFF151226),
-    textSecondary = Color(0xFF423C59),
-    textMuted = Color(0xFF6B6485),
-    iconPrimary = Color(0xFF4C1D95),
-    iconMuted = Color(0xFF645C7F),
-    accentPrimary = Color(0xFF5B21B6),
-    accentSecondary = Color(0xFF3B5BDB),
-    accentCyan = Color(0xFF0284C7),
-    accentGold = Color(0xFFB45309),
+    borderSubtle = LightLiquidPalette.glassBorderBottom,
+    borderAccent = Color(0xFF6D57E6).copy(alpha = 0.48f),
+    divider = Color(0xFF705CE6).copy(alpha = 0.14f),
+    shadowColor = Color(0xFF19152E).copy(alpha = 0.13f),
+    textPrimary = LightLiquidPalette.primaryText,
+    textSecondary = LightLiquidPalette.secondaryText,
+    textMuted = Color(0xFF726B8F),
+    iconPrimary = Color(0xFF4B37B8),
+    iconMuted = LightLiquidPalette.secondaryText,
+    accentPrimary = Color(0xFF6D57E6),
+    accentSecondary = LightLiquidPalette.actionBlue,
+    accentCyan = Color(0xFF229A8A),
+    accentGold = Color(0xFFB59124),
     onAccent = Color.White,
-    success = Color(0xFF0F7648),
-    successContainer = Color(0xFFD1FAE5).copy(alpha = 0.78f),
-    warning = Color(0xFF9A5B00),
-    warningContainer = Color(0xFFFEF3C7).copy(alpha = 0.84f),
+    success = Color(0xFF177E70),
+    successContainer = Color(0xFFD1FAE5).copy(alpha = 0.82f),
+    warning = Color(0xFF9E7B12),
+    warningContainer = Color(0xFFFEF3C7).copy(alpha = 0.86f),
     danger = Color(0xFFB3261E),
-    dangerContainer = Color(0xFFFEE2E2).copy(alpha = 0.82f)
+    dangerContainer = Color(0xFFFEE2E2).copy(alpha = 0.84f),
+    activePillBg = LightLiquidPalette.activePillBg,
+    activePillText = LightLiquidPalette.activePillText,
+    inactivePillBg = LightLiquidPalette.inactivePillBg,
+    bentoEmerald = LightLiquidPalette.bentoEmerald,
+    bentoBlue = LightLiquidPalette.bentoBlue,
+    bentoPurple = LightLiquidPalette.bentoPurple,
+    bentoGold = LightLiquidPalette.bentoGold,
+    actionBlue = LightLiquidPalette.actionBlue
 )
 
 val DarkLiquidGlassColors = LiquidGlassColors(
     isDark = true,
-    canvasBase = Color(0xFF0A0814),
-    meshPrimary = Color(0xFF7C3AED).copy(alpha = 0.34f),
-    meshSecondary = Color(0xFF2563EB).copy(alpha = 0.28f),
-    meshTertiary = Color(0xFF06B6D4).copy(alpha = 0.18f),
-    meshWarmGlow = Color(0xFFD97706).copy(alpha = 0.12f),
-    meshAtmosphereTop = Color(0xFF1E1638).copy(alpha = 0.42f),
-    meshAtmosphereBottom = Color(0xFF07050E).copy(alpha = 0.70f),
-    glassUltraThin = Color(0xFF1A162D).copy(alpha = 0.42f),
-    glassSurface = Color(0xFF1D1833).copy(alpha = 0.62f),
-    glassElevated = Color(0xFF262042).copy(alpha = 0.76f),
-    glassTinted = Color(0xFF2E1E59).copy(alpha = 0.62f),
-    glassDock = Color(0xFF19152B).copy(alpha = 0.82f),
-    glassDockIndicator = Color(0xFFC4B5FD).copy(alpha = 0.22f),
-    glassTopBar = Color(0xFF120F21).copy(alpha = 0.74f),
-    glassInput = Color(0xFF1B1730).copy(alpha = 0.68f),
-    glassChip = Color(0xFFFFFFFF).copy(alpha = 0.08f),
-    glassChipSelected = Color(0xFFA78BFA).copy(alpha = 0.26f),
-    glassDialog = Color(0xFF1C1731).copy(alpha = 0.96f),
-    specularTop = Color(0xFFFFFFFF).copy(alpha = 0.36f),
-    specularMid = Color(0xFFC4B5FD).copy(alpha = 0.09f),
-    specularBottom = Color(0xFF93C5FD).copy(alpha = 0.18f),
-    sheenTop = Color(0xFFFFFFFF).copy(alpha = 0.11f),
+    canvasBase = DarkLiquidPalette.bgTop,
+    meshPrimary = DarkLiquidPalette.accentGlow.copy(alpha = 0.42f),
+    meshSecondary = DarkLiquidPalette.bentoBlue.copy(alpha = 0.22f),
+    meshTertiary = DarkLiquidPalette.bentoEmerald.copy(alpha = 0.18f),
+    meshWarmGlow = DarkLiquidPalette.bentoGold.copy(alpha = 0.12f),
+    meshAtmosphereTop = DarkLiquidPalette.bgMiddle,
+    meshAtmosphereBottom = DarkLiquidPalette.bgBottom,
+    glassUltraThin = Color(0x2B281D4D),
+    glassSurface = DarkLiquidPalette.glassSurface,
+    glassElevated = Color(0x5C281D4D),
+    glassTinted = DarkLiquidPalette.inactivePillBg,
+    glassDock = Color(0xB81E153E),
+    glassDockIndicator = DarkLiquidPalette.activePillBg,
+    glassTopBar = Color(0xA6140D2C),
+    glassInput = Color(0x52281D4D),
+    glassChip = DarkLiquidPalette.inactivePillBg,
+    glassChipSelected = DarkLiquidPalette.activePillBg,
+    glassDialog = Color(0xF7211A3D),
+    specularTop = DarkLiquidPalette.glassBorderTop,
+    specularMid = Color(0x29FFFFFF),
+    specularBottom = DarkLiquidPalette.glassBorderBottom,
+    sheenTop = Color(0xFFFFFFFF).copy(alpha = 0.12f),
     sheenBottom = Color(0xFFFFFFFF).copy(alpha = 0.00f),
-    borderSubtle = Color(0xFFFFFFFF).copy(alpha = 0.12f),
-    borderAccent = Color(0xFFC4B5FD).copy(alpha = 0.48f),
-    divider = Color(0xFFFFFFFF).copy(alpha = 0.10f),
-    shadowColor = Color(0xFF020108).copy(alpha = 0.56f),
-    textPrimary = Color(0xFFF3EFFB),
-    textSecondary = Color(0xFFC8C0DC),
-    textMuted = Color(0xFF968CB2),
-    iconPrimary = Color(0xFFD8C4FF),
-    iconMuted = Color(0xFFA399BF),
-    accentPrimary = Color(0xFF8B5CF6),
-    accentSecondary = Color(0xFF60A5FA),
-    accentCyan = Color(0xFF38BDF8),
-    accentGold = Color(0xFFFBBF24),
+    borderSubtle = DarkLiquidPalette.glassBorderBottom,
+    borderAccent = DarkLiquidPalette.glassBorderTop,
+    divider = Color(0x22FFFFFF),
+    shadowColor = Color(0xFF070412).copy(alpha = 0.60f),
+    textPrimary = DarkLiquidPalette.primaryText,
+    textSecondary = DarkLiquidPalette.secondaryText,
+    textMuted = Color(0xFF948DB0),
+    iconPrimary = Color(0xFFE2DCFF),
+    iconMuted = DarkLiquidPalette.secondaryText,
+    accentPrimary = Color(0xFF5D47D6),
+    accentSecondary = DarkLiquidPalette.actionBlue,
+    accentCyan = Color(0xFF187E71),
+    accentGold = Color(0xFFC9A22D),
     onAccent = Color.White,
-    success = Color(0xFF6EE7B7),
-    successContainer = Color(0xFF064E3B).copy(alpha = 0.56f),
-    warning = Color(0xFFFCD34D),
-    warningContainer = Color(0xFF451A03).copy(alpha = 0.60f),
+    success = Color(0xFF4ED4C0),
+    successContainer = Color(0xCC187E71),
+    warning = Color(0xFFEED06E),
+    warningContainer = Color(0x889E7D1D),
     danger = Color(0xFFFCA5A5),
-    dangerContainer = Color(0xFF7F1D1D).copy(alpha = 0.52f)
+    dangerContainer = Color(0x887F1D1D),
+    activePillBg = DarkLiquidPalette.activePillBg,
+    activePillText = DarkLiquidPalette.activePillText,
+    inactivePillBg = DarkLiquidPalette.inactivePillBg,
+    bentoEmerald = DarkLiquidPalette.bentoEmerald,
+    bentoBlue = DarkLiquidPalette.bentoBlue,
+    bentoPurple = DarkLiquidPalette.bentoPurple,
+    bentoGold = DarkLiquidPalette.bentoGold,
+    actionBlue = DarkLiquidPalette.actionBlue
 )
 
+/** يحسب [LiquidGlassColors] الفعّالة مع تحويل الأسطح إلى ألوان معتمة عند تفعيل النمط البسيط أو تقليل الشفافية. */
+fun resolveLiquidGlassColors(
+    isDark: Boolean,
+    glassStyle: GlassStyle = GlassStyle.LIQUID_GLASS,
+    reduceTransparency: Boolean = false
+): LiquidGlassColors {
+    val base = if (isDark) DarkLiquidGlassColors else LightLiquidGlassColors
+    if (glassStyle == GlassStyle.LIQUID_GLASS && !reduceTransparency) return base
+    return if (isDark) {
+        val solid = Color(0xFF211A3D)
+        base.copy(
+            glassUltraThin = Color(0xFF1A1432),
+            glassSurface = solid,
+            glassElevated = Color(0xFF2A214B),
+            glassTinted = Color(0xFF332461),
+            glassDock = solid,
+            glassTopBar = Color(0xFF171030),
+            glassInput = solid,
+            glassChip = Color(0xFF362466),
+            glassDialog = solid,
+            inactivePillBg = Color(0xFF362466)
+        )
+    } else {
+        val solid = Color(0xFFFFFFFF)
+        base.copy(
+            glassUltraThin = Color(0xFFF6F3FF),
+            glassSurface = solid,
+            glassElevated = solid,
+            glassTinted = Color(0xFFEEE8FF),
+            glassDock = solid,
+            glassTopBar = Color(0xFFF7F4FF),
+            glassInput = solid,
+            glassChip = Color(0xFFEAE3FC),
+            glassDialog = solid,
+            inactivePillBg = Color(0xFFEAE3FC)
+        )
+    }
+}
+
 /**
- * حالة مظهر Liquid Glass — توحّد وضع المظهر المختار، السطوع الفعلي،
- * وحركة التدرج الشبكي مع دالة تنقّل مريحة بين الأوضاع.
+ * حالة مظهر Liquid Glass — توحّد وضع المظهر، نمط الزجاج، تقليل الشفافية،
+ * وحركة التدرج الشبكي وحالة التمويه الخلفي (Haze).
  */
 @Stable
 class LiquidGlassThemeState(
@@ -207,8 +387,18 @@ class LiquidGlassThemeState(
     val isDark: Boolean,
     val animatedMesh: Boolean = true,
     val blurEnabled: Boolean = HazeDefaults.blurEnabled(),
+    val glassStyle: GlassStyle = GlassStyle.LIQUID_GLASS,
+    val reduceTransparency: Boolean = false,
     private val onModeChange: ((ThemeMode) -> Unit)? = null
 ) {
+    /** `true` عندما يختار المستخدم النمط المعتم البسيط أو خيار تقليل الشفافية. */
+    val isOpaqueMode: Boolean
+        get() = glassStyle == GlassStyle.SIMPLE_OPAQUE || reduceTransparency
+
+    /** التمويه الفعلي النشط (يُعطّل تلقائياً في الوضع المعتم البسيط). */
+    val effectiveBlurEnabled: Boolean
+        get() = blurEnabled && !isOpaqueMode
+
     val modeLabelAr: String
         get() = when (themeMode) {
             ThemeMode.SYSTEM -> "تلقائي"
@@ -237,15 +427,19 @@ fun rememberLiquidGlassThemeState(
     systemDark: Boolean = isSystemInDarkTheme(),
     animatedMesh: Boolean = true,
     blurEnabled: Boolean = HazeDefaults.blurEnabled(),
+    glassStyle: GlassStyle = GlassStyle.LIQUID_GLASS,
+    reduceTransparency: Boolean = false,
     onModeChange: ((ThemeMode) -> Unit)? = null
 ): LiquidGlassThemeState {
     val isDark = resolveIsDark(themeMode, systemDark)
-    return remember(themeMode, isDark, animatedMesh, blurEnabled, onModeChange) {
+    return remember(themeMode, isDark, animatedMesh, blurEnabled, glassStyle, reduceTransparency, onModeChange) {
         LiquidGlassThemeState(
             themeMode = themeMode,
             isDark = isDark,
             animatedMesh = animatedMesh,
             blurEnabled = blurEnabled,
+            glassStyle = glassStyle,
+            reduceTransparency = reduceTransparency,
             onModeChange = onModeChange
         )
     }
@@ -270,69 +464,69 @@ val LocalLiquidHazeState = staticCompositionLocalOf<HazeState?> { null }
 /**
  * مخططات Material 3 المتناغمة مع Liquid Glass.
  * نحافظ على سطوع `surface` صريحاً (> 0.5 للفاتح و< 0.5 للداكن) كي يعمل
- * [ForgepromStatus] بثبات، بينما تأخذ الحاويات طابعاً زجاجياً متجانساً.
+ * [ForgepromStatus] بثبات في جميع الشاشات.
  */
 internal val LiquidLightColorScheme: ColorScheme = lightColorScheme(
-    primary = PurplePrimary,
+    primary = LightLiquidPalette.actionBlue,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE9DDFF),
-    onPrimaryContainer = Color(0xFF22005D),
-    secondary = RoyalBlue,
+    primaryContainer = Color(0xFFDCEBFF),
+    onPrimaryContainer = Color(0xFF001C3B),
+    secondary = Color(0xFF6D57E6),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDCE4FF),
-    onSecondaryContainer = Color(0xFF00164E),
-    tertiary = Gold,
+    secondaryContainer = Color(0xFFE9E2FF),
+    onSecondaryContainer = Color(0xFF1F0061),
+    tertiary = Color(0xFF229A8A),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFEFC8),
-    onTertiaryContainer = Color(0xFF2E2100),
+    tertiaryContainer = Color(0xFFCFF5EE),
+    onTertiaryContainer = Color(0xFF002B25),
     error = RedError,
     onError = Color.White,
     errorContainer = Color(0xFFFFDAD6),
     onErrorContainer = Color(0xFF410002),
-    background = Color(0xFFF3F1FA),
-    onBackground = Color(0xFF151226),
-    surface = Color(0xFFF7F5FC),
-    onSurface = Color(0xFF151226),
-    surfaceVariant = Color(0xFFE8E2F4),
-    onSurfaceVariant = Color(0xFF453F5A),
+    background = LightLiquidPalette.bgTop,
+    onBackground = LightLiquidPalette.primaryText,
+    surface = Color(0xFFF8F9FF),
+    onSurface = LightLiquidPalette.primaryText,
+    surfaceVariant = Color(0xFFE6E1F7),
+    onSurfaceVariant = LightLiquidPalette.secondaryText,
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xC7FFFFFF),
-    surfaceContainer = Color(0xD9F4F0FC),
-    surfaceContainerHigh = Color(0xF2F7F4FD),
-    surfaceContainerHighest = Color(0xFFE8E1F5),
-    outline = Color(0xFF776E91),
-    outlineVariant = Color(0xFFD4CBE6)
+    surfaceContainer = Color(0xDCF3EEFF),
+    surfaceContainerHigh = Color(0xF2F7F4FF),
+    surfaceContainerHighest = Color(0xFFE7E0FA),
+    outline = Color(0xFF7B7399),
+    outlineVariant = Color(0xFFD2C8F0)
 )
 
 internal val LiquidDarkColorScheme: ColorScheme = darkColorScheme(
-    primary = Color(0xFFD6BBFF),
-    onPrimary = Color(0xFF33066D),
-    primaryContainer = Color(0xFF4B238C),
-    onPrimaryContainer = Color(0xFFF1E6FF),
-    secondary = Color(0xFFB4C8FF),
-    onSecondary = Color(0xFF0B215E),
-    secondaryContainer = Color(0xFF23397A),
-    onSecondaryContainer = Color(0xFFDDE5FF),
-    tertiary = Color(0xFFFCD34D),
-    onTertiary = Color(0xFF3B2A00),
-    tertiaryContainer = Color(0xFF563F00),
-    onTertiaryContainer = Color(0xFFFFF0C4),
+    primary = DarkLiquidPalette.actionBlue,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF1A3E78),
+    onPrimaryContainer = Color(0xFFD9E8FF),
+    secondary = Color(0xFF8B78F0),
+    onSecondary = Color(0xFF19152E),
+    secondaryContainer = Color(0xFF3E2A7A),
+    onSecondaryContainer = Color(0xFFECE6FF),
+    tertiary = DarkLiquidPalette.activePillBg,
+    onTertiary = DarkLiquidPalette.activePillText,
+    tertiaryContainer = Color(0xFF53581C),
+    onTertiaryContainer = Color(0xFFF4F8B2),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF8C1D18),
     onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF0A0814),
-    onBackground = Color(0xFFF3EFFB),
-    surface = Color(0xFF100E1E),
-    onSurface = Color(0xFFF3EFFB),
-    surfaceVariant = Color(0xFF2B2444),
-    onSurfaceVariant = Color(0xFFC8C0DC),
-    surfaceContainerLowest = Color(0xFF080610),
-    surfaceContainerLow = Color(0xA61D1833),
-    surfaceContainer = Color(0xCC211C38),
-    surfaceContainerHigh = Color(0xEB262040),
-    surfaceContainerHighest = Color(0xFF342C52),
-    outline = Color(0xFF9389B0),
+    background = DarkLiquidPalette.bgTop,
+    onBackground = DarkLiquidPalette.primaryText,
+    surface = Color(0xFF181133),
+    onSurface = DarkLiquidPalette.primaryText,
+    surfaceVariant = Color(0xFF2E2356),
+    onSurfaceVariant = DarkLiquidPalette.secondaryText,
+    surfaceContainerLowest = Color(0xFF0F0922),
+    surfaceContainerLow = Color(0xB8211A3D),
+    surfaceContainer = Color(0xD9241C44),
+    surfaceContainerHigh = Color(0xED2B2150),
+    surfaceContainerHighest = Color(0xFF392B66),
+    outline = Color(0xFF8D85AA),
     outlineVariant = Color(0x47FFFFFF)
 )
 
@@ -342,6 +536,11 @@ object LiquidGlassTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalLiquidGlassColors.current
+
+    val palette: LiquidGlassPalette
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalLiquidPalette.current
 
     val state: LiquidGlassThemeState
         @Composable
@@ -385,12 +584,12 @@ object LiquidGlassTheme {
             else -> colors.specularTop
         }
         val mid = when {
-            accentTint != null -> accentTint.copy(alpha = if (colors.isDark) 0.24f else 0.18f)
-            highlighted -> colors.accentSecondary.copy(alpha = if (colors.isDark) 0.26f else 0.20f)
+            accentTint != null -> accentTint.copy(alpha = if (colors.isDark) 0.28f else 0.20f)
+            highlighted -> colors.actionBlue.copy(alpha = if (colors.isDark) 0.28f else 0.22f)
             else -> colors.specularMid
         }
         val bottom = when {
-            accentTint != null -> accentTint.copy(alpha = if (colors.isDark) 0.42f else 0.30f)
+            accentTint != null -> accentTint.copy(alpha = if (colors.isDark) 0.45f else 0.34f)
             highlighted -> colors.borderAccent.copy(alpha = if (colors.isDark) 0.65f else 0.50f)
             else -> colors.specularBottom
         }
@@ -408,22 +607,45 @@ object LiquidGlassTheme {
             )
         )
 
-    /** تدرج الهوية الرئيسي للأزرار البارزة والشارات النشطة. */
+    /** تدرج أزرار الإجراء الرئيسية بلون [LiquidGlassColors.actionBlue] المتناغم مع البنفسجي الملكي. */
     fun accentGradientBrush(colors: LiquidGlassColors): Brush =
         Brush.linearGradient(
-            colors = listOf(colors.accentPrimary, colors.accentSecondary)
+            colors = listOf(colors.actionBlue, colors.accentPrimary)
         )
 }
 
 /**
+ * غلاف ثيم مباشر يطابق [AppThemeMode] و[GlassStyle] و[reduceTransparency] مع فرض RTL افتراضياً.
+ * يفوّض إلى [LiquidGlassTheme] بحيث تتزامن [LocalLiquidPalette] و[LocalLiquidGlassColors] معاً.
+ */
+@Composable
+fun ForgePromLiquidTheme(
+    themeMode: AppThemeMode = AppThemeMode.DARK,
+    glassStyle: GlassStyle = GlassStyle.LIQUID_GLASS,
+    reduceTransparency: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        LiquidGlassTheme(
+            themeMode = themeMode.toThemeMode(),
+            glassStyle = glassStyle,
+            reduceTransparency = reduceTransparency,
+            content = content
+        )
+    }
+}
+
+/**
  * غلاف المظهر الرئيسي لنظام Liquid Glass. يضبط ألوان Material 3 ورموز شريط الحالة
- * ويمرّر [LocalLiquidGlassColors] و[LocalLiquidGlassThemeState] عبر شجرة Compose.
+ * ويمرّر [LocalLiquidPalette] و[LocalLiquidGlassColors] و[LocalLiquidGlassThemeState].
  */
 @Composable
 fun LiquidGlassTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     animatedMesh: Boolean = true,
     blurEnabled: Boolean = HazeDefaults.blurEnabled(),
+    glassStyle: GlassStyle = GlassStyle.LIQUID_GLASS,
+    reduceTransparency: Boolean = false,
     onThemeModeChange: ((ThemeMode) -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
@@ -431,9 +653,20 @@ fun LiquidGlassTheme(
         themeMode = themeMode,
         animatedMesh = animatedMesh,
         blurEnabled = blurEnabled,
+        glassStyle = glassStyle,
+        reduceTransparency = reduceTransparency,
         onModeChange = onThemeModeChange
     )
-    val glassColors = if (themeState.isDark) DarkLiquidGlassColors else LightLiquidGlassColors
+    val effectivePalette = resolveLiquidPalette(
+        isDark = themeState.isDark,
+        glassStyle = glassStyle,
+        reduceTransparency = reduceTransparency
+    )
+    val glassColors = resolveLiquidGlassColors(
+        isDark = themeState.isDark,
+        glassStyle = glassStyle,
+        reduceTransparency = reduceTransparency
+    )
     val colorScheme = if (themeState.isDark) LiquidDarkColorScheme else LiquidLightColorScheme
 
     val view = LocalView.current
@@ -447,6 +680,7 @@ fun LiquidGlassTheme(
     }
 
     CompositionLocalProvider(
+        LocalLiquidPalette provides effectivePalette,
         LocalLiquidGlassColors provides glassColors,
         LocalLiquidGlassThemeState provides themeState
     ) {
@@ -460,9 +694,9 @@ fun LiquidGlassTheme(
 }
 
 /**
- * خلفية التدرج الشبكي الحيّ (Mesh Gradient) — ترسم هالات ضوئية ناعمة
- * متعددة الطبقات وتُسجّل طبقة `Canvas` كمصدر Haze (`zIndex = 0f`) لتمويه
- * خلفي حقيقي على Android 12+ وتراجع scrim سلس على الإصدارات الأقدم وRobolectric.
+ * خلفية التدرج الشبكي العميق (Mesh Gradient) التي تُبرز تأثير الزجاج السائل:
+ * تدرج قطري من `bgTop` إلى `bgMiddle` إلى `bgBottom` مع هالة `accentGlow` (0.42)
+ * ولمسات لونية لطيفة، مسجّلة كمصدر Haze (`zIndex = 0f`) لتمويه خلفي حقيقي على Android 12+.
  */
 @Composable
 fun LiquidMeshBackground(
@@ -471,7 +705,7 @@ fun LiquidMeshBackground(
     hazeState: HazeState = remember { HazeState() },
     content: @Composable BoxScope.() -> Unit
 ) {
-    val colors = LiquidGlassTheme.colors
+    val palette = LocalLiquidPalette.current
     val phase = if (animated) {
         val transition = rememberInfiniteTransition(label = "liquid-mesh")
         val value by transition.animateFloat(
@@ -492,85 +726,75 @@ fun LiquidMeshBackground(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(colors.canvasBase)
+                .background(palette.bgTop)
         ) {
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
                     .hazeSource(state = hazeState, zIndex = 0f, key = "liquid-mesh")
             ) {
-                val w = size.width
-                val h = size.height
+                val w = size.width.coerceAtLeast(1f)
+                val h = size.height.coerceAtLeast(1f)
                 val baseRadius = size.minDimension.coerceAtLeast(1f)
 
-                // خلفية أساسية داخل طبقة Haze لضمان التقاط ألوان الشبكة كاملة
-                drawRect(color = colors.canvasBase)
-
-                // طبقة جوّية عمودية خفيفة توحّد التباين
+                // التدرج القطري العميق الأساسي (bgTop -> bgMiddle -> bgBottom)
                 drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(colors.meshAtmosphereTop, Color.Transparent, colors.meshAtmosphereBottom)
+                    brush = Brush.linearGradient(
+                        colors = listOf(palette.bgTop, palette.bgMiddle, palette.bgBottom),
+                        start = Offset.Zero,
+                        end = Offset(w * 0.85f, h)
                     )
                 )
 
-                // الهالة البنفسجية العلوية (الأولى)
-                val orb1 = Offset(
-                    x = w * (0.18f + 0.08f * cos(phase)),
-                    y = h * (0.14f + 0.05f * sin(phase))
+                // هالة accentGlow الرئيسية (بنفس نسبة التوضع العلوية-اليمنى مع تنفّس ناعم)
+                val glowCenter = Offset(
+                    x = w * (0.80f + 0.05f * sin(phase * 0.9f)),
+                    y = h * (0.28f + 0.04f * cos(phase * 0.8f))
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(colors.meshPrimary, Color.Transparent),
-                        center = orb1,
-                        radius = baseRadius * 0.92f
+                        colors = listOf(palette.accentGlow.copy(alpha = 0.42f), Color.Transparent),
+                        center = glowCenter,
+                        radius = baseRadius * 0.90f
                     ),
-                    radius = baseRadius * 0.92f,
-                    center = orb1
+                    radius = baseRadius * 0.90f,
+                    center = glowCenter
                 )
 
-                // الهالة الياقوتية الجانبية (الثانية)
-                val orb2 = Offset(
-                    x = w * (0.86f + 0.06f * sin(phase * 0.9f)),
-                    y = h * (0.30f + 0.06f * cos(phase * 0.8f))
+                // هالة بنفسجية ثانوية علوية-يسرى لموازنة عمق البينتو
+                val orbLeft = Offset(
+                    x = w * (0.16f + 0.06f * cos(phase)),
+                    y = h * (0.14f + 0.04f * sin(phase))
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(colors.meshSecondary, Color.Transparent),
-                        center = orb2,
-                        radius = baseRadius * 0.88f
+                        colors = listOf(
+                            palette.bentoBlue.copy(alpha = if (palette.isDark) 0.22f else 0.16f),
+                            Color.Transparent
+                        ),
+                        center = orbLeft,
+                        radius = baseRadius * 0.78f
                     ),
-                    radius = baseRadius * 0.88f,
-                    center = orb2
+                    radius = baseRadius * 0.78f,
+                    center = orbLeft
                 )
 
-                // الهالة السماوية السفلية (الثالثة — تبرز الشريط العائم)
-                val orb3 = Offset(
-                    x = w * (0.30f + 0.09f * sin(phase + 1.2f)),
-                    y = h * (0.86f + 0.04f * cos(phase + 0.7f))
+                // وهج زمردي خافت خلف الشريط الزجاجي العائم السفلي
+                val orbBottom = Offset(
+                    x = w * (0.28f + 0.07f * sin(phase + 1.2f)),
+                    y = h * (0.88f + 0.03f * cos(phase + 0.7f))
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(colors.meshTertiary, Color.Transparent),
-                        center = orb3,
-                        radius = baseRadius * 0.85f
+                        colors = listOf(
+                            palette.bentoEmerald.copy(alpha = if (palette.isDark) 0.18f else 0.14f),
+                            Color.Transparent
+                        ),
+                        center = orbBottom,
+                        radius = baseRadius * 0.75f
                     ),
-                    radius = baseRadius * 0.85f,
-                    center = orb3
-                )
-
-                // وميض دافئ خافت للتوازن البصري
-                val orb4 = Offset(
-                    x = w * (0.78f + 0.05f * cos(phase + 2.1f)),
-                    y = h * (0.76f + 0.05f * sin(phase + 1.9f))
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(colors.meshWarmGlow, Color.Transparent),
-                        center = orb4,
-                        radius = baseRadius * 0.65f
-                    ),
-                    radius = baseRadius * 0.65f,
-                    center = orb4
+                    radius = baseRadius * 0.75f,
+                    center = orbBottom
                 )
             }
             content()

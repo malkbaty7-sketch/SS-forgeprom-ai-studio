@@ -12,22 +12,35 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.forgeprom.studio.core.settings.ThemeMode
 import com.forgeprom.studio.ui.screens.formatTokenBudget
 import com.forgeprom.studio.ui.screens.projectKindMeta
+import com.forgeprom.studio.ui.theme.AppThemeMode
 import com.forgeprom.studio.ui.theme.DarkLiquidGlassColors
+import com.forgeprom.studio.ui.theme.DarkLiquidPalette
+import com.forgeprom.studio.ui.theme.ForgePromLiquidTheme
+import com.forgeprom.studio.ui.theme.GlassStyle
 import com.forgeprom.studio.ui.theme.LightLiquidGlassColors
+import com.forgeprom.studio.ui.theme.LightLiquidPalette
+import com.forgeprom.studio.ui.theme.LiquidGlassPalette
 import com.forgeprom.studio.ui.theme.LiquidGlassTheme
 import com.forgeprom.studio.ui.theme.LiquidGlassThemeState
 import com.forgeprom.studio.ui.theme.LiquidMeshBackground
 import com.forgeprom.studio.ui.theme.LocalLiquidHazeState
+import com.forgeprom.studio.ui.theme.LocalLiquidPalette
 import com.forgeprom.studio.ui.theme.resolveIsDark
+import com.forgeprom.studio.ui.theme.resolveLiquidPalette
+import com.forgeprom.studio.ui.theme.toAppThemeMode
+import com.forgeprom.studio.ui.theme.toThemeMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import org.junit.Assert.assertEquals
@@ -206,5 +219,58 @@ class LiquidGlassDesignSystemTest {
         compose.onNodeWithText("شريط التمويه").assertIsDisplayed()
         compose.onNodeWithText("بطاقة مموّهة").assertIsDisplayed()
         compose.onNodeWithText("Haze 1.5.4").assertIsDisplayed()
+    }
+
+    @Test
+    fun forgePromLiquidThemeAndOpaqueModesResolveExactPaletteAndRtl() {
+        assertEquals(ThemeMode.DARK, AppThemeMode.DARK.toThemeMode())
+        assertEquals(ThemeMode.LIGHT, AppThemeMode.LIGHT.toThemeMode())
+        assertEquals(ThemeMode.SYSTEM, AppThemeMode.AUTO.toThemeMode())
+        assertEquals(AppThemeMode.AUTO, ThemeMode.SYSTEM.toAppThemeMode())
+
+        assertEquals(Color(0xFFE9F07E), DarkLiquidPalette.activePillBg)
+        assertEquals(Color(0xFFE3EC63), LightLiquidPalette.activePillBg)
+        assertEquals(Color(0xFF2882EB), DarkLiquidPalette.actionBlue)
+        assertEquals(Color(0xFF247CE6), LightLiquidPalette.actionBlue)
+
+        val darkOpaque = resolveLiquidPalette(isDark = true, glassStyle = GlassStyle.SIMPLE_OPAQUE)
+        assertEquals(Color(0xFF211A3D), darkOpaque.glassSurface)
+        assertEquals(GlassStyle.SIMPLE_OPAQUE, darkOpaque.glassStyle)
+
+        val lightReduced = resolveLiquidPalette(isDark = false, reduceTransparency = true)
+        assertEquals(Color(0xFFFFFFFF), lightReduced.glassSurface)
+        assertTrue(lightReduced.reduceTransparency)
+
+        val opaqueState = LiquidGlassThemeState(
+            themeMode = ThemeMode.DARK,
+            isDark = true,
+            blurEnabled = true,
+            glassStyle = GlassStyle.SIMPLE_OPAQUE
+        )
+        assertTrue(opaqueState.isOpaqueMode)
+        assertFalse(opaqueState.effectiveBlurEnabled)
+
+        var observedPalette: LiquidGlassPalette? = null
+        var observedDir: LayoutDirection? = null
+        var observedEffectiveBlur = true
+        compose.setContent {
+            ForgePromLiquidTheme(
+                themeMode = AppThemeMode.DARK,
+                glassStyle = GlassStyle.LIQUID_GLASS,
+                reduceTransparency = true
+            ) {
+                observedPalette = LocalLiquidPalette.current
+                observedDir = LocalLayoutDirection.current
+                observedEffectiveBlur = LiquidGlassTheme.state.effectiveBlurEnabled
+                LiquidMeshBackground(animated = false) {
+                    LiquidBentoCard(title = "لوحة معتمة") {}
+                }
+            }
+        }
+        assertEquals(LayoutDirection.Rtl, observedDir)
+        assertEquals(Color(0xFF211A3D), observedPalette?.glassSurface)
+        assertEquals(Color(0xFFE9F07E), observedPalette?.activePillBg)
+        assertFalse(observedEffectiveBlur)
+        compose.onNodeWithText("لوحة معتمة").assertIsDisplayed()
     }
 }
