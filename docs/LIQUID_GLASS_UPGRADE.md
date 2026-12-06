@@ -72,3 +72,31 @@
 **النتيجة:** نجح سير العمل بالكامل (اختبارات الوحدة وبناء Debug وبناء Release/R8) في التشغيل [47684408793](https://github.com/malkbaty7-sketch/SS-forgeprom-ai-studio/actions/runs/47684408793).
 
 تم أيضاً فحص الصياغة النحوية لملفات Kotlin المعدّلة باستخدام `tree-sitter` (دون أخطاء)، و`git diff --check`. بيئة الوكيل المحلية لا تتضمن Android SDK، لذلك نُفّذ البناء النهائي عبر CI المجهز ببيئة Android كاملة.
+
+## 7. توسعة مسار الإنشاء الكامل (2026-12-06)
+
+أُضيفت المرحلة التالية فوق إصلاح Liquid Glass السابق مع الحفاظ على ViewModels وRoom ومخطط قاعدة البيانات كما هي:
+
+- `PromptBuilderScreen`: فكرة حرة، Android / ويب / موجّه ذكي، هدف وتقنية، محرك ونموذج، ست خيارات متقدمة، مراجعة قبل التوليد أو توليد مباشر.
+- `ProviderConfigSheet`: إعداد Gemini / OpenAI / Ollama في bottom sheet زجاجية، مع إدخال مفتاح مشفّر، عنوان API، نموذج افتراضي، اكتشاف النماذج واختبار الاتصال والحفظ.
+- `LiquidTopMenu`: قائمة علوية transparent/dropdown مع تمويه Haze وانتقالات واهتزاز لمسي، تصل إلى المشاريع والصور والقوالب والمزودين والإعدادات.
+- `TemplatesLibraryScreen`: بحث وتصنيفات وقوالب مدمجة ومخصّصة، تطبيق بنقرة واحدة مع نقل `PromptBuilderSeed` إلى شاشة البناء، وحذف مخصّص بتأكيد زجاجي.
+- `ForgePromNavGraph`: استخراج الرسم المركزي لكل المسارات وإضافة Fade/Slide، وربط الشاشات الجديدة بالمسارات الحالية.
+- `LiquidToast` و`GlassShimmer` و`LiquidDialog`: تنبيهات نجاح/خطأ، تحميل شيمر لتحليل الصور وتوليد الموجّه، وتأكيدات زجاجية لحذف المشاريع والاتصالات واستعادة النسخ الاحتياطية.
+- استمرار حفظ المظهر через Preferences DataStore، واستخدام Haze الحقيقي في `Modifier.liquidGlass`، وإضافة اهتزاز للأزرار العائمة.
+
+### التحقق النهائي
+
+commit المتحقّق: `056937a8351e1bf1f605c48f217229066819ae74`.
+
+نفس أوامر GitHub Actions نجحت بالكامل:
+
+```bash
+./gradlew testDebugUnitTest :core:common:test :cloud:test
+./gradlew assembleDebug
+./gradlew assembleRelease
+```
+
+التشغيل الناجح: [47688528094](https://github.com/malkbaty7-sketch/SS-forgeprom-ai-studio/actions/runs/47688528094).
+
+الـ artifacts المتاحة: `forgeprom-debug-apk` و`forgeprom-release-unsigned-apk` و`android-test-diagnostics`.
