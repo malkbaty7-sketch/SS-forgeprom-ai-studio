@@ -15,18 +15,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.forgeprom.studio.core.settings.ThemeMode
 import com.forgeprom.studio.ui.screens.ProjectSummaryUi
 import com.forgeprom.studio.ui.screens.ProjectsHomeScreen
+import com.forgeprom.studio.ui.screens.SettingsProvidersScreen
 import com.forgeprom.studio.ui.screens.formatTokenBudget
 import com.forgeprom.studio.ui.screens.projectKindMeta
 import com.forgeprom.studio.ui.theme.AppThemeMode
@@ -325,5 +328,49 @@ class LiquidGlassDesignSystemTest {
         // النقر على زر تحليل لقطة الشاشة في الشريط العائم
         compose.onNodeWithContentDescription("تحليل لقطة شاشة UI").performClick()
         assertEquals(1, imageClicks)
+    }
+
+    @Test
+    fun standaloneSettingsProvidersScreenDispatchesAppearanceAndProviderCallbacks() {
+        var selectedTheme = AppThemeMode.DARK
+        var selectedStyle = GlassStyle.LIQUID_GLASS
+        var reduced = false
+        var openedProvider: String? = null
+        var backupClicks = 0
+
+        compose.setContent {
+            LiquidGlassTheme(themeMode = ThemeMode.DARK, animatedMesh = false) {
+                SettingsProvidersScreen(
+                    themeMode = selectedTheme,
+                    glassStyle = selectedStyle,
+                    reduceTransparency = reduced,
+                    onThemeModeChange = { selectedTheme = it },
+                    onGlassStyleChange = { selectedStyle = it },
+                    onReduceTransparencyChange = { reduced = it },
+                    onOpenProviderConfig = { openedProvider = it },
+                    onBackupClick = { backupClicks++ }
+                )
+            }
+        }
+
+        compose.onNodeWithText("الإعدادات").assertIsDisplayed()
+        compose.onNodeWithText("المظهر والإحساس").assertIsDisplayed()
+
+        compose.onNodeWithText("فاتح").performClick()
+        assertEquals(AppThemeMode.LIGHT, selectedTheme)
+
+        compose.onNodeWithText("بسيط").performClick()
+        assertEquals(GlassStyle.SIMPLE_OPAQUE, selectedStyle)
+
+        compose.onNodeWithContentDescription("تقليل الشفافية").performClick()
+        assertTrue(reduced)
+
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Google Gemini API"))
+        compose.onNodeWithText("Google Gemini API").performClick()
+        assertEquals("Gemini", openedProvider)
+
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("النسخ الاحتياطي والاستعادة"))
+        compose.onNodeWithText("النسخ الاحتياطي والاستعادة").performClick()
+        assertEquals(1, backupClicks)
     }
 }
