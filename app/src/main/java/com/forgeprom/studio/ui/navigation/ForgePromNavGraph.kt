@@ -159,7 +159,7 @@ fun ForgePromNavGraph(
                 generationViewModel = generationViewModel,
                 onUseAnalysis = { navController.navigate(Destinations.ANALYSIS) },
                 onBack = { navController.popBackStack() },
-                onOpenTopMenu = onOpenTopMenu
+                onOpenMenu = onOpenTopMenu
             )
         }
 
