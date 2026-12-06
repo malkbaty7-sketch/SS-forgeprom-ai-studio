@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -16,6 +17,7 @@ import com.forgeprom.studio.core.settings.AppSettings
 import com.forgeprom.studio.core.settings.LanguageStore
 import com.forgeprom.studio.ui.screens.AuthRoot
 import com.forgeprom.studio.ui.theme.ForgepromTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -40,7 +42,13 @@ class MainActivity : ComponentActivity() {
             val settings by container.settings.settings.collectAsState(
                 initial = AppSettings()
             )
-            ForgepromTheme(themeMode = settings.themeMode) {
+            val themeScope = rememberCoroutineScope()
+            ForgepromTheme(
+                themeMode = settings.themeMode,
+                onThemeModeChange = { next ->
+                    themeScope.launch { container.settings.setThemeMode(next) }
+                }
+            ) {
                 // الاتجاه يتبع لغة الواجهة: RTL للعربية وLTR لغيرها.
                 val configuration = LocalConfiguration.current
                 val isRtl = configuration.locales[0].language == LanguageStore.AR

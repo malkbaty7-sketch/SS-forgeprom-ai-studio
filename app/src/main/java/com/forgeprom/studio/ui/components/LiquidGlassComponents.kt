@@ -1,0 +1,1300 @@
+package com.forgeprom.studio.ui.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.TextFieldColors
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.forgeprom.studio.ui.i18n.Text
+import com.forgeprom.studio.ui.i18n.translate
+import com.forgeprom.studio.ui.theme.LiquidGlassTheme
+
+/** مستويات عمق السطح الزجاجي. */
+enum class GlassElevation {
+    UltraThin,
+    Regular,
+    Elevated,
+    Tinted,
+    Dock
+}
+
+/**
+ * السطح الزجاجي الأساسي (LiquidGlassSurface) — يجمع بين:
+ * 1) ظل محيطي ناعم ملوّن.
+ * 2) طبقة زجاجية نصف شفافة + لمعة انكسار داخلية عمودية.
+ * 3) هالة ركنية اختيارية (`accentTint`) لتمييز بطاقات البينتو.
+ * 4) إطار specular قطري مضيء.
+ * 5) ارتداد ضغط لمسي ناعم عند جعل السطح قابلاً للنقر.
+ */
+@Composable
+fun LiquidGlassSurface(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(24.dp),
+    elevation: GlassElevation = GlassElevation.Regular,
+    highlighted: Boolean = false,
+    accentTint: Color? = null,
+    onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    content: @Composable BoxScope.() -> Unit
+) {
+    val colors = LiquidGlassTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (onClick != null && enabled && pressed) 0.982f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "glass-press-scale"
+    )
+
+    val containerColor = when (elevation) {
+        GlassElevation.UltraThin -> colors.glassUltraThin
+        GlassElevation.Regular -> colors.glassSurface
+        GlassElevation.Elevated -> colors.glassElevated
+        GlassElevation.Tinted -> colors.glassTinted
+        GlassElevation.Dock -> colors.glassDock
+    }
+    val shadowDp = when (elevation) {
+        GlassElevation.UltraThin -> 0.dp
+        GlassElevation.Regular -> if (colors.isDark) 10.dp else 8.dp
+        GlassElevation.Elevated -> if (colors.isDark) 16.dp else 12.dp
+        GlassElevation.Tinted -> if (colors.isDark) 14.dp else 10.dp
+        GlassElevation.Dock -> if (colors.isDark) 24.dp else 18.dp
+    }
+    val sheenIntensity = when (elevation) {
+        GlassElevation.UltraThin -> 0.55f
+        GlassElevation.Regular -> 0.90f
+        GlassElevation.Elevated -> 1.15f
+        GlassElevation.Tinted -> 1.05f
+        GlassElevation.Dock -> 1.25f
+    }
+    val borderWidth = if (highlighted) 1.25.dp else 1.dp
+    val borderBrush = LiquidGlassTheme.specularBorderBrush(
+        colors = colors,
+        highlighted = highlighted,
+        accentTint = accentTint
+    )
+    val sheenBrush = LiquidGlassTheme.glassSheenBrush(colors, intensity = sheenIntensity)
+
+    val interactiveModifier = if (onClick != null) {
+        Modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                alpha = if (enabled) 1f else 0.58f
+            }
+    } else {
+        Modifier
+    }
+
+    val clickModifier = if (onClick != null) {
+        Modifier.clickable(
+            interactionSource = interactionSource,
+            indication = LocalIndication.current,
+            enabled = enabled,
+            role = Role.Button,
+            onClick = onClick
+        )
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = modifier
+            .then(interactiveModifier)
+            .then(
+                if (shadowDp > 0.dp) {
+                    Modifier.shadow(
+                        elevation = shadowDp,
+                        shape = shape,
+                        clip = false,
+                        ambientColor = colors.shadowColor,
+                        spotColor = colors.shadowColor
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .clip(shape)
+            .background(containerColor)
+            .drawBehind {
+                if (accentTint != null) {
+                    val glowRadius = size.maxDimension.coerceAtLeast(1f) * 0.72f
+                    val center = Offset(x = size.width * 0.14f, y = size.height * 0.08f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                accentTint.copy(alpha = if (colors.isDark) 0.24f else 0.16f),
+                                Color.Transparent
+                            ),
+                            center = center,
+                            radius = glowRadius
+                        ),
+                        radius = glowRadius,
+                        center = center
+                    )
+                }
+                drawRect(brush = sheenBrush)
+            }
+            .border(BorderStroke(borderWidth, borderBrush), shape)
+            .then(clickModifier)
+            .padding(contentPadding),
+        content = content
+    )
+}
+
+/** شارة أيقونة زجاجية ناعمة ذات حافة مضيئة. */
+@Composable
+fun LiquidGlassIconOrb(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    tint: Color = LiquidGlassTheme.colors.accentPrimary,
+    circular: Boolean = false
+) {
+    val colors = LiquidGlassTheme.colors
+    val shape = if (circular) CircleShape else RoundedCornerShape(size * 0.34f)
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        tint.copy(alpha = if (colors.isDark) 0.30f else 0.18f),
+                        tint.copy(alpha = if (colors.isDark) 0.12f else 0.08f)
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        colors.specularTop.copy(alpha = if (colors.isDark) 0.45f else 0.85f),
+                        tint.copy(alpha = 0.25f)
+                    )
+                ),
+                shape = shape
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (colors.isDark) tint.copy(alpha = 0.96f) else tint,
+            modifier = Modifier.size(size * 0.50f)
+        )
+    }
+}
+
+/** كبسولة زجاجية قابلة للتحديد أو العرض (شرائح التصفية والوسوم والشارات). */
+@Composable
+fun LiquidGlassCapsule(
+    label: String,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+    badge: String? = null,
+    accentColor: Color? = null,
+    compact: Boolean = false,
+    onClick: (() -> Unit)? = null
+) {
+    val colors = LiquidGlassTheme.colors
+    val accent = accentColor ?: colors.accentPrimary
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            selected -> accent.copy(alpha = if (colors.isDark) 0.32f else 0.18f)
+            else -> colors.glassChip
+        },
+        animationSpec = tween(200),
+        label = "capsule-bg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            selected -> accent.copy(alpha = if (colors.isDark) 0.68f else 0.48f)
+            else -> colors.borderSubtle
+        },
+        animationSpec = tween(200),
+        label = "capsule-border"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = when {
+            !enabled -> colors.textMuted.copy(alpha = 0.6f)
+            selected -> if (colors.isDark) Color.White else accent
+            else -> colors.textSecondary
+        },
+        animationSpec = tween(200),
+        label = "capsule-content"
+    )
+
+    val horizontalPad = if (compact) 10.dp else 13.dp
+    val verticalPad = if (compact) 5.dp else 7.dp
+
+    val clickMod = if (onClick != null) {
+        Modifier
+            .semantics { this.selected = selected }
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            )
+    } else {
+        Modifier
+    }
+
+    Row(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(bgColor)
+            .border(
+                width = if (selected) 1.15.dp else 0.85.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        if (selected) colors.specularTop.copy(alpha = if (colors.isDark) 0.55f else 0.90f)
+                        else colors.specularTop.copy(alpha = if (colors.isDark) 0.25f else 0.70f),
+                        borderColor
+                    )
+                ),
+                shape = CircleShape
+            )
+            .then(clickMod)
+            .padding(horizontal = horizontalPad, vertical = verticalPad),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(if (compact) 13.dp else 15.dp)
+            )
+        }
+        Text(
+            text = label,
+            style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (!badge.isNullOrBlank()) {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(
+                        if (selected) accent.copy(alpha = if (colors.isDark) 0.45f else 0.22f)
+                        else colors.divider
+                    )
+                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = badge,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = contentColor,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+/** عنصر داخل شريط التبديل الكبسولي الزجاجي. */
+@Immutable
+data class LiquidGlassSegment<T>(
+    val value: T,
+    val label: String,
+    val icon: ImageVector? = null,
+    val badge: String? = null
+)
+
+/** شريط تبديل كبسولي زجاجي (Segmented Control) بحركة لونية ناعمة. */
+@Composable
+fun <T> LiquidGlassSegmentedControl(
+    segments: List<LiquidGlassSegment<T>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LiquidGlassTheme.colors
+    LiquidGlassSurface(
+        modifier = modifier.fillMaxWidth(),
+        shape = CircleShape,
+        elevation = GlassElevation.UltraThin,
+        contentPadding = PaddingValues(4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            segments.forEach { segment ->
+                val isSelected = segment.value == selected
+                val pillColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        if (colors.isDark) colors.glassElevated else Color.White.copy(alpha = 0.94f)
+                    } else {
+                        Color.Transparent
+                    },
+                    animationSpec = tween(220),
+                    label = "segment-pill"
+                )
+                val labelColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        if (colors.isDark) Color.White else colors.accentPrimary
+                    } else {
+                        colors.textSecondary
+                    },
+                    animationSpec = tween(220),
+                    label = "segment-label"
+                )
+                val borderMod = if (isSelected) {
+                    Modifier.border(
+                        width = 1.dp,
+                        brush = LiquidGlassTheme.specularBorderBrush(colors, highlighted = true),
+                        shape = CircleShape
+                    )
+                } else {
+                    Modifier
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 40.dp)
+                        .clip(CircleShape)
+                        .background(pillColor)
+                        .then(borderMod)
+                        .semantics { this.selected = isSelected }
+                        .clickable(role = Role.Tab) { onSelect(segment.value) }
+                        .padding(horizontal = 8.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        segment.icon?.let { icon ->
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = labelColor,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        Text(
+                            text = segment.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = labelColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (!segment.badge.isNullOrBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isSelected) colors.accentPrimary.copy(alpha = if (colors.isDark) 0.35f else 0.14f)
+                                        else colors.divider
+                                    )
+                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                            ) {
+                                Text(
+                                    text = segment.badge,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    color = labelColor,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** كبسولة حالة زجاجية بنقطة ضوئية دلالية. */
+@Composable
+fun LiquidGlassStatusPill(
+    label: String,
+    color: Color,
+    containerColor: Color,
+    modifier: Modifier = Modifier,
+    showDot: Boolean = true
+) {
+    Row(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(containerColor)
+            .border(1.dp, color.copy(alpha = 0.30f), CircleShape)
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        if (showDot) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(color.copy(alpha = 0.28f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(4.5.dp)
+                        .clip(CircleShape)
+                        .background(color)
+                )
+            }
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** زر أيقونة دائري زجاجي بحجم مريح للمس. */
+@Composable
+fun LiquidGlassIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    size: Dp = 40.dp,
+    tint: Color = LiquidGlassTheme.colors.textPrimary,
+    containerTint: Color? = null
+) {
+    val colors = LiquidGlassTheme.colors
+    val localizedDesc = translate(contentDescription)
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(
+                containerTint?.copy(alpha = if (colors.isDark) 0.24f else 0.14f)
+                    ?: colors.glassChip
+            )
+            .border(
+                width = 0.9.dp,
+                brush = LiquidGlassTheme.specularBorderBrush(colors, accentTint = containerTint),
+                shape = CircleShape
+            )
+            .graphicsLayer { alpha = if (enabled) 1f else 0.42f }
+            .semantics { this.contentDescription = localizedDesc }
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(size * 0.48f)
+        )
+    }
+}
+
+/** زر أساسي لامع بتدرج الهوية وإطار specular علوي. */
+@Composable
+fun LiquidGlassActionButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    compact: Boolean = false
+) {
+    val colors = LiquidGlassTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (enabled && pressed) 0.97f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "action-btn-scale"
+    )
+    val shape = CircleShape
+    Box(
+        modifier = modifier
+            .heightIn(min = if (compact) 40.dp else 48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                alpha = if (enabled) 1f else 0.48f
+            }
+            .shadow(
+                elevation = if (enabled) 12.dp else 0.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = colors.accentPrimary.copy(alpha = 0.45f),
+                spotColor = colors.accentPrimary.copy(alpha = 0.45f)
+            )
+            .clip(shape)
+            .background(LiquidGlassTheme.accentGradientBrush(colors))
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.24f), Color.Transparent)
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.65f),
+                        Color.White.copy(alpha = 0.14f)
+                    )
+                ),
+                shape = shape
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(
+                horizontal = if (compact) 14.dp else 18.dp,
+                vertical = if (compact) 8.dp else 11.dp
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = colors.onAccent,
+                    modifier = Modifier.size(if (compact) 17.dp else 19.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onAccent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/** زر ثانوي زجاجي بلوري بحافة انعكاسية. */
+@Composable
+fun LiquidGlassSecondaryButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    tint: Color? = null,
+    compact: Boolean = false
+) {
+    val colors = LiquidGlassTheme.colors
+    val fg = tint ?: colors.textPrimary
+    LiquidGlassSurface(
+        modifier = modifier.heightIn(min = if (compact) 38.dp else 44.dp),
+        shape = CircleShape,
+        elevation = GlassElevation.UltraThin,
+        accentTint = tint,
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = PaddingValues(
+            horizontal = if (compact) 12.dp else 16.dp,
+            vertical = if (compact) 7.dp else 10.dp
+        )
+    ) {
+        Row(
+            modifier = Modifier.align(Alignment.Center),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = fg,
+                    modifier = Modifier.size(if (compact) 16.dp else 18.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Medium,
+                color = fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/** شريط بحث كبسولي زجاجي. */
+@Composable
+fun LiquidGlassSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    onClear: () -> Unit = { onQueryChange("") }
+) {
+    val colors = LiquidGlassTheme.colors
+    LiquidGlassSurface(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
+        shape = CircleShape,
+        elevation = GlassElevation.Regular,
+        highlighted = query.isNotEmpty(),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = null,
+                tint = if (query.isNotEmpty()) colors.accentPrimary else colors.iconMuted,
+                modifier = Modifier.size(20.dp)
+            )
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = colors.textPrimary,
+                        textDirection = TextDirection.Content
+                    ),
+                    cursorBrush = SolidColor(colors.accentPrimary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions.Default,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            AnimatedVisibility(visible = query.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                LiquidGlassIconButton(
+                    icon = Icons.Filled.Clear,
+                    contentDescription = "مسح البحث",
+                    onClick = onClear,
+                    size = 28.dp,
+                    tint = colors.textSecondary
+                )
+            }
+        }
+    }
+}
+
+/** بطاقة بينتو زجاجية (Bento Grid Tile) بهالة ركنية ناعمة وترويسة مرنة. */
+@Composable
+fun LiquidBentoCard(
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
+    accentTint: Color? = null,
+    elevation: GlassElevation = GlassElevation.Regular,
+    highlighted: Boolean = false,
+    cornerRadius: Dp = 24.dp,
+    contentPadding: PaddingValues = PaddingValues(16.dp),
+    onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit = {}
+) {
+    val colors = LiquidGlassTheme.colors
+    LiquidGlassSurface(
+        modifier = modifier,
+        shape = RoundedCornerShape(cornerRadius),
+        elevation = elevation,
+        highlighted = highlighted,
+        accentTint = accentTint,
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = contentPadding
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (icon != null || title != null || trailing != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (icon != null) {
+                        LiquidGlassIconOrb(
+                            icon = icon,
+                            size = 36.dp,
+                            tint = accentTint ?: colors.accentPrimary
+                        )
+                    }
+                    if (title != null || subtitle != null) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            if (title != null) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.textPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.semantics { heading() }
+                                )
+                            }
+                            if (subtitle != null) {
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    trailing?.invoke()
+                }
+            }
+            content()
+        }
+    }
+}
+
+/** بلاطة بينتو إحصائية مدمجة (أيقونة + قيمة رقمية + تسمية). */
+@Composable
+fun LiquidBentoMetricTile(
+    icon: ImageVector,
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    sublabel: String? = null,
+    accentColor: Color = LiquidGlassTheme.colors.accentPrimary,
+    onClick: (() -> Unit)? = null
+) {
+    val colors = LiquidGlassTheme.colors
+    LiquidGlassSurface(
+        modifier = modifier,
+        shape = RoundedCornerShape(22.dp),
+        elevation = GlassElevation.Regular,
+        accentTint = accentColor,
+        onClick = onClick,
+        contentPadding = PaddingValues(13.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            LiquidGlassIconOrb(icon = icon, size = 32.dp, tint = accentColor)
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!sublabel.isNullOrBlank()) {
+                Text(
+                    text = sublabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = accentColor,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/** صف بينتو يوحّد ارتفاع البلاطات المتجاورة تلقائياً. */
+@Composable
+fun LiquidBentoRow(
+    modifier: Modifier = Modifier,
+    spacing: Dp = 10.dp,
+    content: @Composable RowScope.() -> Unit
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Max),
+        horizontalArrangement = Arrangement.spacedBy(spacing),
+        content = content
+    )
+}
+
+/** ترويسة قسم داخل الشاشة مع عدّاد اختياري وإجراء جانبي. */
+@Composable
+fun LiquidGlassSectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    countLabel: String? = null,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    val colors = LiquidGlassTheme.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colors.accentPrimary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.textPrimary,
+            modifier = Modifier.semantics { heading() }
+        )
+        if (!countLabel.isNullOrBlank()) {
+            LiquidGlassCapsule(label = countLabel, compact = true)
+        }
+        Spacer(Modifier.weight(1f))
+        trailing?.invoke()
+    }
+}
+
+/** مستوى شريط التنبيه الزجاجي. */
+enum class GlassNoticeTone { Info, Success, Error }
+
+/** شريط إشعار زجاجي لطيف داخل الشاشات. */
+@Composable
+fun LiquidGlassNoticeBanner(
+    message: String,
+    modifier: Modifier = Modifier,
+    tone: GlassNoticeTone = GlassNoticeTone.Info,
+    onDismiss: (() -> Unit)? = null
+) {
+    val colors = LiquidGlassTheme.colors
+    val accent = when (tone) {
+        GlassNoticeTone.Info -> colors.accentSecondary
+        GlassNoticeTone.Success -> colors.success
+        GlassNoticeTone.Error -> colors.danger
+    }
+    val icon = when (tone) {
+        GlassNoticeTone.Info -> Icons.Outlined.Info
+        GlassNoticeTone.Success -> Icons.Outlined.CheckCircle
+        GlassNoticeTone.Error -> Icons.Outlined.CloudOff
+    }
+    LiquidGlassSurface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        elevation = GlassElevation.Elevated,
+        accentTint = accent,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textPrimary,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+            )
+            if (onDismiss != null) {
+                LiquidGlassIconButton(
+                    icon = Icons.Filled.Clear,
+                    contentDescription = "إغلاق",
+                    onClick = onDismiss,
+                    size = 28.dp,
+                    tint = colors.textSecondary
+                )
+            }
+        }
+    }
+}
+
+/** شريط علوي زجاجي نصف شفاف يراعي `statusBarsPadding()` ويدعم زر الرجوع أو أيقونة الهوية. */
+@Composable
+fun LiquidGlassTopBar(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
+    actions: (@Composable RowScope.() -> Unit)? = null
+) {
+    val colors = LiquidGlassTheme.colors
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(colors.glassTopBar)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(colors.sheenTop.copy(alpha = colors.sheenTop.alpha * 0.5f), Color.Transparent)
+                )
+            )
+            .statusBarsPadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 58.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            when {
+                onBack != null -> {
+                    LiquidGlassIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "رجوع",
+                        onClick = onBack,
+                        size = 38.dp,
+                        tint = colors.textPrimary
+                    )
+                }
+                leading != null -> leading()
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (actions != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    content = actions
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.75.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            colors.specularTop.copy(alpha = if (colors.isDark) 0.24f else 0.72f),
+                            colors.divider,
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+    }
+}
+
+/** عنصر تنقّل في الشريط الزجاجي العائم. */
+@Immutable
+data class LiquidGlassNavItem(
+    val route: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val icon: ImageVector,
+    val badgeCount: Int = 0
+)
+
+/**
+ * الشريط الزجاجي العائم (Floating Glass Dock) — يحوم فوق أسفل الشاشة مع كبسولة نشطة
+ * مضيئة وحركة زنبركية خفيفة للأيقونة، متوافق مع العربية RTL والإنجليزية LTR.
+ */
+@Composable
+fun LiquidGlassFloatingBar(
+    items: List<LiquidGlassNavItem>,
+    currentRoute: String?,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LiquidGlassTheme.colors
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        LiquidGlassSurface(
+            modifier = Modifier
+                .widthIn(max = 540.dp)
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(30.dp),
+            elevation = GlassElevation.Dock,
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.forEach { item ->
+                    val isSelected = currentRoute == item.route
+                    val indicatorColor by animateColorAsState(
+                        targetValue = if (isSelected) colors.glassDockIndicator else Color.Transparent,
+                        animationSpec = tween(220),
+                        label = "dock-indicator"
+                    )
+                    val tint by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            if (colors.isDark) Color.White else colors.accentPrimary
+                        } else {
+                            colors.iconMuted
+                        },
+                        animationSpec = tween(220),
+                        label = "dock-tint"
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.10f else 1.0f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "dock-icon-scale"
+                    )
+
+                    val activeBorder = if (isSelected) {
+                        Modifier.border(
+                            width = 0.9.dp,
+                            brush = LiquidGlassTheme.specularBorderBrush(colors, highlighted = true),
+                            shape = RoundedCornerShape(24.dp)
+                        )
+                    } else {
+                        Modifier
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 52.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(indicatorColor)
+                            .then(activeBorder)
+                            .semantics {
+                                selected = isSelected
+                            }
+                            .clickable(role = Role.Tab) { onSelect(item.route) }
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.TopEnd) {
+                                Icon(
+                                    imageVector = if (isSelected) item.selectedIcon else item.icon,
+                                    contentDescription = null,
+                                    tint = tint,
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        }
+                                )
+                                if (item.badgeCount > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.accentCyan)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = item.label,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = tint,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** ألوان موحّدة لحقول `OutlinedTextField` فوق أسطح Liquid Glass. */
+@Composable
+fun liquidGlassTextFieldColors(): TextFieldColors {
+    val colors = LiquidGlassTheme.colors
+    return OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = colors.glassInput,
+        unfocusedContainerColor = colors.glassUltraThin,
+        disabledContainerColor = colors.glassUltraThin.copy(alpha = 0.35f),
+        focusedBorderColor = colors.accentPrimary,
+        unfocusedBorderColor = colors.borderSubtle,
+        focusedLabelColor = if (colors.isDark) colors.iconPrimary else colors.accentPrimary,
+        unfocusedLabelColor = colors.textSecondary,
+        focusedTextColor = colors.textPrimary,
+        unfocusedTextColor = colors.textPrimary,
+        cursorColor = colors.accentPrimary
+    )
+}
+
+/** ألوان موحّدة لمفتاح `Switch` ضمن Liquid Glass. */
+@Composable
+fun liquidGlassSwitchColors(): SwitchColors {
+    val colors = LiquidGlassTheme.colors
+    return SwitchDefaults.colors(
+        checkedThumbColor = Color.White,
+        checkedTrackColor = colors.accentPrimary,
+        checkedBorderColor = colors.borderAccent,
+        uncheckedThumbColor = colors.textSecondary,
+        uncheckedTrackColor = colors.glassChip,
+        uncheckedBorderColor = colors.borderSubtle
+    )
+}
