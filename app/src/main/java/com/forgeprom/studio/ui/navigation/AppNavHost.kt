@@ -50,8 +50,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.forgeprom.studio.R
 import com.forgeprom.studio.core.AppContainer
+import com.forgeprom.studio.core.settings.AppSettings
 import com.forgeprom.studio.core.settings.ThemeMode
 import com.forgeprom.studio.ui.components.LiquidGlassFloatingBar
 import com.forgeprom.studio.ui.components.LiquidGlassIconButton
@@ -149,6 +151,9 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
     val edgeToEdgeBottomScreen = currentRoute == Destinations.PROJECTS ||
         currentRoute == Destinations.SETTINGS ||
         currentRoute == Destinations.PROVIDERS
+    // شاشتا الصور والنتيجة تديران شريطهما العلوي وهدومش الداخلي، لذلك نستبعد
+    // كروم التنقل العام لهما حتى لا يتكرر الشريط أو تتداخل الأزرار السفلية.
+    val fullScreenRoute = currentRoute == Destinations.IMAGE || currentRoute == Destinations.RESULT
     val hazeState = remember { HazeState() }
 
     LiquidMeshBackground(hazeState = hazeState) {
@@ -156,12 +161,11 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
             val wide = maxWidth >= 720.dp && maxHeight >= 500.dp
             val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val glassBottomClearance = if (wide) 24.dp else 98.dp + navBarBottom
-            val contentModifier = if (wide) {
-                Modifier.navigationBarsPadding()
-            } else if (edgeToEdgeBottomScreen) {
-                Modifier
-            } else {
-                Modifier
+            val contentModifier = when {
+                fullScreenRoute -> Modifier
+                wide -> Modifier.navigationBarsPadding()
+                edgeToEdgeBottomScreen -> Modifier
+                else -> Modifier
                     .navigationBarsPadding()
                     .padding(bottom = 86.dp)
             }
@@ -174,55 +178,57 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
 
             Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize()) {
-                    LiquidGlassTopBar(
-                        title = detailTitle ?: activeTab?.label ?: "Forgeprom",
-                        onBack = if (detailTitle != null) {
-                            { nav.popBackStack() }
-                        } else {
-                            null
-                        },
-                        leading = if (detailTitle == null) {
-                            {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(colors.glassChip)
-                                        .border(
-                                            width = 0.9.dp,
-                                            brush = LiquidGlassTheme.specularBorderBrush(colors),
-                                            shape = RoundedCornerShape(12.dp)
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_brand),
-                                        contentDescription = null,
-                                        tint = colors.accentPrimary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                    if (!fullScreenRoute) {
+                        LiquidGlassTopBar(
+                            title = detailTitle ?: activeTab?.label ?: "Forgeprom",
+                            onBack = if (detailTitle != null) {
+                                { nav.popBackStack() }
+                            } else {
+                                null
+                            },
+                            leading = if (detailTitle == null) {
+                                {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(colors.glassChip)
+                                            .border(
+                                                width = 0.9.dp,
+                                                brush = LiquidGlassTheme.specularBorderBrush(colors),
+                                                shape = RoundedCornerShape(12.dp)
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_brand),
+                                            contentDescription = null,
+                                            tint = colors.accentPrimary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
                                 }
+                            } else {
+                                null
+                            },
+                            actions = {
+                                LiquidGlassIconButton(
+                                    icon = themeIcon,
+                                    contentDescription = "المظهر",
+                                    onClick = { themeState.cycleMode() },
+                                    size = 36.dp,
+                                    tint = colors.iconPrimary
+                                )
                             }
-                        } else {
-                            null
-                        },
-                        actions = {
-                            LiquidGlassIconButton(
-                                icon = themeIcon,
-                                contentDescription = "المظهر",
-                                onClick = { themeState.cycleMode() },
-                                size = 36.dp,
-                                tint = colors.iconPrimary
-                            )
-                        }
-                    )
+                        )
+                    }
 
                     Row(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
                     ) {
-                        if (wide) {
+                        if (wide && !fullScreenRoute) {
                             NavigationRail(
                                 containerColor = colors.glassDock,
                                 contentColor = colors.textPrimary
@@ -298,16 +304,25 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                                     )
                                 }
                                 composable(Destinations.RESULT) {
+                                    val settings by container.settings.settings.collectAsStateWithLifecycle(
+                                        initial = AppSettings()
+                                    )
                                     ResultScreen(
                                         container = container,
-                                        onSaved = { id -> nav.navigate(Destinations.projectDetail(id)) }
+                                        onSaved = { id -> nav.navigate(Destinations.projectDetail(id)) },
+                                        onBack = { nav.popBackStack() },
+                                        onRegenerate = {
+                                            generationViewModel.generate(settings.promptLanguage)
+                                        },
+                                        viewModel = generationViewModel
                                     )
                                 }
                                 composable(Destinations.IMAGE) {
                                     ImageScreen(
                                         container = container,
                                         generationViewModel = generationViewModel,
-                                        onUseAnalysis = { nav.navigate(Destinations.ANALYSIS) }
+                                        onUseAnalysis = { nav.navigate(Destinations.ANALYSIS) },
+                                        onBack = { nav.popBackStack() }
                                     )
                                 }
                                 composable(Destinations.PROJECTS) {
@@ -405,7 +420,7 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                     }
                 }
 
-                if (!wide) {
+                if (!wide && !fullScreenRoute) {
                     LiquidGlassFloatingBar(
                         items = navItems,
                         currentRoute = activeDockRoute,
