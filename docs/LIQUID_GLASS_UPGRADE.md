@@ -61,11 +61,14 @@
 - عرض نتائج الصور وتصفية الأوضاع وإرسال أحداث التحليل والتوليد.
 - تبويبات النتيجة ونسخ المحتوى والحفظ وإعادة التوليد والرجوع.
 
-أوامر التحقق المطلوبة على بيئة Android Studio أو CI:
+أوامر التحقق المنفّذة في GitHub Actions:
 
 ```bash
-./gradlew testDebugUnitTest
+./gradlew testDebugUnitTest :core:common:test :cloud:test
 ./gradlew assembleDebug
+./gradlew assembleRelease
 ```
 
-تم أيضاً فحص الصياغة النحوية لملفات Kotlin المعدّلة باستخدام `tree-sitter` (دون أخطاء)، و`git diff --check`. جرى تثبيت JDK مؤقتاً وتشغيل `./gradlew --version` للتحقق من أداة البناء، لكن تنزيل Gradle من `services.gradle.org` فشل بسبب انقطاع TLS، كما أن Android SDK غير متوفر في هذه البيئة؛ لذلك لم يكتمل تشغيل Gradle هنا. يجب تشغيل الأمرين أعلاه في Android Studio أو CI لإكمال التحقق التنفيذي.
+**النتيجة:** نجح سير العمل بالكامل (اختبارات الوحدة وبناء Debug وبناء Release/R8) في التشغيل [47684408793](https://github.com/malkbaty7-sketch/SS-forgeprom-ai-studio/actions/runs/47684408793).
+
+تم أيضاً فحص الصياغة النحوية لملفات Kotlin المعدّلة باستخدام `tree-sitter` (دون أخطاء)، و`git diff --check`. بيئة الوكيل المحلية لا تتضمن Android SDK، لذلك نُفّذ البناء النهائي عبر CI المجهز ببيئة Android كاملة.
