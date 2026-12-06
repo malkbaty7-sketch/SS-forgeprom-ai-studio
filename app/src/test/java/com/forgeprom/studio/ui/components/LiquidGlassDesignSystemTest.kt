@@ -15,13 +15,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.forgeprom.studio.core.settings.ThemeMode
+import com.forgeprom.studio.ui.screens.ProjectSummaryUi
+import com.forgeprom.studio.ui.screens.ProjectsHomeScreen
 import com.forgeprom.studio.ui.screens.formatTokenBudget
 import com.forgeprom.studio.ui.screens.projectKindMeta
 import com.forgeprom.studio.ui.theme.AppThemeMode
@@ -272,5 +277,53 @@ class LiquidGlassDesignSystemTest {
         assertEquals(Color(0xFFE9F07E), observedPalette?.activePillBg)
         assertFalse(observedEffectiveBlur)
         compose.onNodeWithText("لوحة معتمة").assertIsDisplayed()
+    }
+
+    @Test
+    fun standaloneProjectsHomeScreenFiltersCategoriesAndOpensQuickActions() {
+        val sampleProjects = listOf(
+            ProjectSummaryUi("1", "موجه متجر إلكتروني", "هيكلة شاشات البيع والسلة", "الموجهات", "اليوم"),
+            ProjectSummaryUi("2", "تحليل شاشة الدفع", "استخراج الألوان والتباين", "تحليل الصور", "أمس")
+        )
+        var openedId: String? = null
+        var createdCount = 0
+        var imageClicks = 0
+        var settingsClicks = 0
+
+        compose.setContent {
+            LiquidGlassTheme(themeMode = ThemeMode.DARK, animatedMesh = false) {
+                ProjectsHomeScreen(
+                    projects = sampleProjects,
+                    onOpenProject = { openedId = it },
+                    onCreateNewProject = { createdCount++ },
+                    onOpenImageAnalysis = { imageClicks++ },
+                    onOpenPromptGenerator = {},
+                    onOpenSettings = { settingsClicks++ }
+                )
+            }
+        }
+
+        compose.onNodeWithText("مشاريعك").assertIsDisplayed()
+        compose.onNodeWithText("البدء السريع").assertIsDisplayed()
+        compose.onNodeWithText("القوالب").assertIsDisplayed()
+        compose.onNodeWithText("موجه متجر إلكتروني").assertIsDisplayed()
+
+        // تصفية بكبسولة «تحليل الصور» تضع المشروع المطابق في بطاقة أحدث مشروع
+        compose.onNode(hasText("تحليل الصور") and isSelectable()).performClick()
+        compose.onNodeWithText("تحليل شاشة الدفع").performClick()
+        assertEquals("2", openedId)
+
+        // فتح قائمة الإجراءات السريعة من FloatingGlassDock وتنفيذ إجراء الإنشاء
+        compose.onNodeWithContentDescription("إجراء سريع جديد").performClick()
+        compose.onNodeWithText("مشروع موجه جديد").assertIsDisplayed().performClick()
+        assertEquals(1, createdCount)
+
+        // النقر على زر الإعدادات العلوي
+        compose.onNodeWithContentDescription("القائمة والإعدادات").performClick()
+        assertEquals(1, settingsClicks)
+
+        // النقر على زر تحليل لقطة الشاشة في الشريط العائم
+        compose.onNodeWithContentDescription("تحليل لقطة شاشة UI").performClick()
+        assertEquals(1, imageClicks)
     }
 }
