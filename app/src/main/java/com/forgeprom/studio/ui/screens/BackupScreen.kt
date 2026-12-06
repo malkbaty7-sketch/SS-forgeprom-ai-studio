@@ -10,12 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import com.forgeprom.studio.ui.i18n.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +29,7 @@ import com.forgeprom.studio.core.backup.BackupRules
 import com.forgeprom.studio.core.backup.JsonSizeLimitException
 import com.forgeprom.studio.core.backup.SimpleJson
 import com.forgeprom.studio.core.util.UriText
+import com.forgeprom.studio.ui.components.LiquidDialog
 import com.forgeprom.studio.ui.components.PhaseNote
 import com.forgeprom.studio.ui.components.PrimaryActionButton
 import com.forgeprom.studio.ui.components.ScreenHeading
@@ -189,54 +188,42 @@ fun BackupScreen(container: AppContainer) {
     }
 
     pending?.let { document ->
-        AlertDialog(
-            onDismissRequest = { if (!busy) { pending = null; pendingJson = null } },
-            title = { Text("تأكيد الاستعادة") },
-            text = {
-                Text(
-                    "الملف يحتوي " + document.projects.size + " مشروعاً و" +
-                        document.prompts.size + " موجّهاً و" + document.storyBooks.size +
-                        " كتاباً محلياً. سيُضاف منها ما ليس موجوداً فقط، " +
-                        "ولن تُحذف بياناتك الحالية. هل تريد المتابعة؟"
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !busy,
-                    onClick = {
-                        val json = pendingJson ?: return@TextButton
-                        busy = true
-                        error = null
-                        message = null
-                        scope.launch {
-                            try {
-                                val report = repository.restoreJson(json)
-                                val skippedProjects = if (report.projectsSkipped > 0) {
-                                    " تُجوهل " + report.projectsSkipped + " مشروعاً موجوداً مسبقاً."
-                                } else ""
-                                val skippedBooks = if (report.booksSkipped > 0) {
-                                    " تُجوهل " + report.booksSkipped + " كتاباً موجوداً مسبقاً."
-                                } else ""
-                                message = "اكتملت الاستعادة: " + report.projectsRestored + " مشروعاً، " +
-                                    report.promptsRestored + " موجّهاً، " +
-                                    report.attachmentsRestored + " عنصراً ملحقاً، " +
-                                    report.booksRestored + " كتاباً." + skippedProjects + skippedBooks
-                                pending = null
-                                pendingJson = null
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (_: Exception) {
-                                fail("تعذّرت الاستعادة. لم تُحفظ أي تغييرات؛ أعد المحاولة أو جرّب ملفاً آخر.")
-                            } finally {
-                                busy = false
-                            }
-                        }
+        LiquidDialog(
+            title = "تأكيد الاستعادة",
+            text = "الملف يحتوي " + document.projects.size + " مشروعاً و" +
+                document.prompts.size + " موجّهاً و" + document.storyBooks.size +
+                " كتاباً محلياً. سيُضاف منها ما ليس موجوداً فقط، " +
+                "ولن تُحذف بياناتك الحالية. هل تريد المتابعة؟",
+            confirmLabel = "استعادة",
+            confirmEnabled = !busy,
+            onDismiss = { if (!busy) { pending = null; pendingJson = null } },
+            onConfirm = {
+                val json = pendingJson ?: return@LiquidDialog
+                busy = true
+                error = null
+                message = null
+                scope.launch {
+                    try {
+                        val report = repository.restoreJson(json)
+                        val skippedProjects = if (report.projectsSkipped > 0) {
+                            " تُجوهل " + report.projectsSkipped + " مشروعاً موجوداً مسبقاً."
+                        } else ""
+                        val skippedBooks = if (report.booksSkipped > 0) {
+                            " تُجوهل " + report.booksSkipped + " كتاباً موجوداً مسبقاً."
+                        } else ""
+                        message = "اكتملت الاستعادة: " + report.projectsRestored + " مشروعاً، " +
+                            report.promptsRestored + " موجّهاً، " +
+                            report.attachmentsRestored + " عنصراً ملحقاً، " +
+                            report.booksRestored + " كتاباً." + skippedProjects + skippedBooks
+                        pending = null
+                        pendingJson = null
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        fail("تعذّرت الاستعادة. لم تُحفظ أي تغييرات؛ أعد المحاولة أو جرّب ملفاً آخر.")
+                    } finally {
+                        busy = false
                     }
-                ) { Text("استعادة") }
-            },
-            dismissButton = {
-                TextButton(enabled = !busy, onClick = { pending = null; pendingJson = null }) {
-                    Text("إلغاء")
                 }
             }
         )

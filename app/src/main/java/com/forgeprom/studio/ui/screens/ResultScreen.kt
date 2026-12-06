@@ -1,240 +1,844 @@
 package com.forgeprom.studio.ui.screens
 
-import com.forgeprom.studio.ui.components.ActionGroup
-import com.forgeprom.studio.ui.components.PrimaryActionButton
-import com.forgeprom.studio.ui.components.ScreenNotice
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.BookmarkAdded
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Tab
-import androidx.compose.material3.ScrollableTabRow
-import com.forgeprom.studio.ui.i18n.Text
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.room.withTransaction
 import com.forgeprom.studio.core.AppContainer
-import com.forgeprom.studio.core.ai.UiAnalysisSerializer
+import com.forgeprom.studio.core.ai.UiCodeSkeleton
 import com.forgeprom.studio.core.backup.SimpleJson
+import com.forgeprom.studio.core.common.UiState
 import com.forgeprom.studio.core.data.ImageAnalysisEntity
-import com.forgeprom.studio.core.data.PromptEntity
 import com.forgeprom.studio.core.data.ProjectEntity
+import com.forgeprom.studio.core.data.PromptEntity
 import com.forgeprom.studio.core.util.Exporter
+import com.forgeprom.studio.domain.Critique
+import com.forgeprom.studio.domain.QualityChecker
+import com.forgeprom.studio.ui.components.LiquidBentoCard
+import com.forgeprom.studio.ui.components.GlassShimmer
+import com.forgeprom.studio.ui.components.LiquidGlassIconButton
+import com.forgeprom.studio.ui.components.LiquidTopMenuButton
+import com.forgeprom.studio.ui.components.LiquidGlassNoticeBanner
+import com.forgeprom.studio.ui.components.LiquidGlassSecondaryButton
+import com.forgeprom.studio.ui.components.LiquidGlassSurface
+import com.forgeprom.studio.ui.components.LiquidPillTab
+import com.forgeprom.studio.ui.components.ScreenNotice
+import com.forgeprom.studio.ui.components.liquidGlassTextFieldColors
+import com.forgeprom.studio.ui.i18n.Text as LocalizedText
+import com.forgeprom.studio.ui.state.GenerationViewModel
+import com.forgeprom.studio.ui.theme.LiquidGlassTheme
+import com.forgeprom.studio.ui.theme.LiquidMeshBackground
+import com.forgeprom.studio.ui.theme.LocalLiquidPalette
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.CancellationException
-import androidx.room.withTransaction
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** حالة مستقلة لشاشة النتيجة؛ جاهزة للربط بأي ViewModel دون تعديل طبقة البيانات. */
+@Immutable
+data class ResultUiState(
+    val title: String = "موجه واجهة الزجاج السائل",
+    val dateLabel: String = "2026/12/06",
+    val generatedPrompt: String = "",
+    val composeCodeSnippet: String = "",
+    val qualityScore: Int = 92,
+    val qualityNotes: List<String> = emptyList(),
+    val isSaved: Boolean = false
+)
+
+private enum class ResultTab(val labelAr: String) {
+    PROMPT("الموجه"),
+    QUALITY("فحص الجودة"),
+    COMPOSE("كود Compose")
+}
 
 /**
- * R9/R10 — شاشة النتيجة: 6 تبويبات + نسخ/تصدير/حفظ في مشروع.
+ * شاشة النتيجة المستقلة بنظام Liquid Glass.
+ *
+ * التوقيع الأساسي يطابق خطة الترقية، مع معاملات اختيارية تسمح للغلاف المرتبط
+ * ببيانات التطبيق بتحرير الموجّه وإظهار حالة إعادة التوليد وإضافة تفاصيل الحفظ
+ * والتصدير دون فقدان أي وظيفة موجودة.
  */
 @Composable
-fun ResultScreen(container: AppContainer, onSaved: (Long) -> Unit) {
+fun ResultScreen(
+    uiState: ResultUiState,
+    onCopyContent: (String) -> Unit,
+    onSaveToProject: () -> Unit,
+    onRegenerate: () -> Unit,
+    onBack: () -> Unit,
+    onPromptChange: ((String) -> Unit)? = null,
+    isRegenerating: Boolean = false,
+    modifier: Modifier = Modifier,
+    footer: @Composable ColumnScope.() -> Unit = {},
+    onOpenMenu: (() -> Unit)? = null
+) {
+    val palette = LocalLiquidPalette.current
+    var selectedTab by remember { mutableStateOf(ResultTab.PROMPT) }
+    val backIcon = Icons.AutoMirrored.Rounded.ArrowBack
+
+    LiquidMeshBackground(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LiquidGlassIconButton(
+                    icon = backIcon,
+                    contentDescription = "رجوع",
+                    onClick = onBack,
+                    size = 44.dp,
+                    tint = palette.primaryText
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LiquidGlassIconButton(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = "إعادة التوليد",
+                        onClick = onRegenerate,
+                        enabled = !isRegenerating,
+                        size = 44.dp,
+                        tint = palette.primaryText
+                    )
+                    if (onOpenMenu != null) {
+                        LiquidTopMenuButton(expanded = false, onClick = onOpenMenu)
+                    }
+                }
+            }
+
+            if (isRegenerating) {
+                GlassShimmer(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+                Spacer(Modifier.height(8.dp))
+                LocalizedText(
+                    text = "جارٍ إعادة التوليد…",
+                    color = palette.secondaryText,
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            LocalizedText(
+                text = "نتيجة التوليد",
+                color = palette.primaryText,
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.ExtraBold
+                ),
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(Modifier.height(24.dp))
+
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(ResultTab.entries, key = { it.name }) { tab ->
+                    LiquidPillTab(
+                        title = tab.labelAr,
+                        selected = selectedTab == tab,
+                        onClick = { selectedTab = tab }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(28.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 28.dp)
+                        .shadow(20.dp, RoundedCornerShape(30.dp))
+                        .clip(RoundedCornerShape(30.dp))
+                        .background(Color.White)
+                        .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 46.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFF3F1FA)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoFixHigh,
+                                    contentDescription = null,
+                                    tint = Color(0xFF2B1354),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                LocalizedText(
+                                    text = uiState.title,
+                                    color = Color(0xFF19152E),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                                LocalizedText(
+                                    text = uiState.dateLabel,
+                                    color = Color(0xFF7B7694),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = {
+                                val textToCopy = when (selectedTab) {
+                                    ResultTab.COMPOSE -> uiState.composeCodeSnippet
+                                    ResultTab.QUALITY -> uiState.qualityNotes.joinToString("\n")
+                                    ResultTab.PROMPT -> uiState.generatedPrompt
+                                }
+                                onCopyContent(textToCopy)
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ContentCopy,
+                                contentDescription = "نسخ",
+                                tint = Color(0xFF296CE0)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                    HorizontalDivider(color = Color(0xFFECE9F5))
+                    Spacer(Modifier.height(16.dp))
+
+                    when (selectedTab) {
+                        ResultTab.PROMPT -> {
+                            if (onPromptChange != null) {
+                                OutlinedTextField(
+                                    value = uiState.generatedPrompt,
+                                    onValueChange = onPromptChange,
+                                    label = { LocalizedText("الموجه النهائي — قابل للتحرير") },
+                                    minLines = 10,
+                                    shape = RoundedCornerShape(18.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = Color(0xFF25213B),
+                                        unfocusedTextColor = Color(0xFF25213B),
+                                        focusedContainerColor = Color(0xFFF8F6FD),
+                                        unfocusedContainerColor = Color(0xFFF8F6FD),
+                                        focusedBorderColor = Color(0xFF296CE0),
+                                        unfocusedBorderColor = Color(0xFFDCD5EE),
+                                        focusedLabelColor = Color(0xFF296CE0),
+                                        unfocusedLabelColor = Color(0xFF6B6685),
+                                        cursorColor = Color(0xFF296CE0)
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            } else {
+                                SelectionContainer {
+                                    LocalizedText(
+                                        text = uiState.generatedPrompt.ifBlank {
+                                            "صمم واجهة أندرويد بنمط الزجاج السائل (Liquid Glass) مع تدرج كحلي وبنفسجي عميق..."
+                                        },
+                                        color = Color(0xFF25213B),
+                                        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 26.sp)
+                                    )
+                                }
+                            }
+                        }
+
+                        ResultTab.QUALITY -> {
+                            ResultQualityContent(
+                                score = uiState.qualityScore,
+                                notes = uiState.qualityNotes
+                            )
+                        }
+
+                        ResultTab.COMPOSE -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color(0xFF161229))
+                                    .padding(14.dp)
+                            ) {
+                                SelectionContainer {
+                                    LocalizedText(
+                                        text = uiState.composeCodeSnippet.ifBlank {
+                                            "// كود Jetpack Compose المولد سيظهر هنا"
+                                        },
+                                        color = Color(0xFFE2E8F0),
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                            lineHeight = 20.sp,
+                                            textDirection = TextDirection.Ltr
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .height(54.dp)
+                        .shadow(12.dp, CircleShape)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .border(5.dp, Color(0xFF3E456B), CircleShape)
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = if (uiState.isSaved) "تم الحفظ" else "حفظ في المشاريع"
+                        ) { onSaveToProject() }
+                        .padding(horizontal = 28.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = if (uiState.isSaved) {
+                            Icons.Rounded.BookmarkAdded
+                        } else {
+                            Icons.Rounded.BookmarkAdd
+                        },
+                        contentDescription = null,
+                        tint = Color(0xFF19152E),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    LocalizedText(
+                        text = if (uiState.isSaved) "تم الحفظ" else "حفظ في المشاريع",
+                        color = Color(0xFF19152E),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            footer()
+
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+@Composable
+private fun ResultQualityContent(
+    score: Int,
+    notes: List<String>
+) {
+    val safeScore = score.coerceIn(0, 100)
+    val scoreColor = when {
+        safeScore >= 85 -> Color(0xFF138A6E)
+        safeScore >= 70 -> Color(0xFF9A6A00)
+        else -> Color(0xFFB3261E)
+    }
+    val scoreBackground = when {
+        safeScore >= 85 -> Color(0xFFE8F7F2)
+        safeScore >= 70 -> Color(0xFFFFF4CC)
+        else -> Color(0xFFFFE4E1)
+    }
+    val qualityLabel = when {
+        safeScore >= 85 -> "جودة الموجه ممتازة"
+        safeScore >= 70 -> "جودة الموجه جيدة"
+        safeScore >= 50 -> "جودة الموجه تحتاج تحسيناً"
+        else -> "جودة الموجّه منخفضة"
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(scoreBackground),
+            contentAlignment = Alignment.Center
+        ) {
+            LocalizedText(
+                text = "$safeScore%",
+                color = scoreColor,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            LocalizedText(
+                text = qualityLabel,
+                color = Color(0xFF19152E),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            LocalizedText(
+                text = "الدرجة محسوبة من فحص الأقسام الفعلية للموجّه",
+                color = Color(0xFF6B6685),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+
+    if (notes.isEmpty()) {
+        Spacer(Modifier.height(14.dp))
+        LocalizedText(
+            text = "لا ملاحظات إضافية متاحة.",
+            color = Color(0xFF6B6685),
+            style = MaterialTheme.typography.bodyMedium
+        )
+    } else {
+        Spacer(Modifier.height(14.dp))
+        notes.forEach { note ->
+            Row(
+                modifier = Modifier.padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.CheckCircle,
+                    contentDescription = null,
+                    tint = scoreColor,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                LocalizedText(
+                    text = note,
+                    color = Color(0xFF312C4A),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * الغلاف المرتبط بجلسة التوليد وقاعدة البيانات الحالية.
+ *
+ * يحافظ على تحرير الموجّه، الحفظ في مشروع جديد، التصدير TXT/MD/JSON، تفاصيل الفهم
+ * والنقد، وإعادة التوليد عبر [GenerationViewModel] الموجود — دون أي تعديل على
+ * ViewModel أو Room.
+ */
+@Composable
+fun ResultScreen(
+    container: AppContainer,
+    onSaved: (Long) -> Unit,
+    onBack: () -> Unit = {},
+    onRegenerate: () -> Unit = {},
+    viewModel: GenerationViewModel? = null,
+    onOpenMenu: (() -> Unit)? = null
+) {
     val session = container.session
     val draft = session.draft
     if (session.promptText.isBlank() || draft == null) {
         ScreenNotice("لا توجد نتيجة لعرضها. ارجع إلى التوليد وأنشئ موجّهًا جديدًا.")
         return
     }
-    val report = session.report
-    val critique = session.critique
+
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val generationState = if (viewModel != null) {
+        viewModel.state.collectAsStateWithLifecycle().value
+    } else {
+        null
+    }
+    val isRegenerating = generationState?.generation is UiState.Loading ||
+        (generationState?.generation as? UiState.Content)?.refreshing == true
 
-    var tab by remember { mutableIntStateOf(0) }
     var promptText by remember { mutableStateOf(session.promptText) }
+    var qualityReport by remember { mutableStateOf(session.report) }
+    var critique by remember { mutableStateOf(session.critique) }
     var projectName by remember { mutableStateOf("") }
-
     var saving by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf(false) }
+    var isSaved by remember { mutableStateOf(false) }
+    val dateLabel = remember { SimpleDateFormat("yyyy/MM/dd", Locale.US).format(Date()) }
 
-    val tabs = listOf("البرومبت", "ملخص الفهم", "النقد", "الافتراضات", "الجودة", "الحفظ والتصدير")
-
-    Column(Modifier.fillMaxSize()) {
-        ScrollableTabRow(selectedTabIndex = tab, edgePadding = 12.dp) {
-            tabs.forEachIndexed { i, title ->
-                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title, maxLines = 1) })
-            }
+    LaunchedEffect(generationState?.prompt, generationState?.resultPending) {
+        val regenerated = generationState?.prompt
+        if (!regenerated.isNullOrBlank() && regenerated != promptText) {
+            promptText = regenerated
+            session.promptText = regenerated
+            qualityReport = session.report
+            critique = session.critique
+            isSaved = false
+            saveError = false
         }
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            when (tab) {
-                0 -> {
-                    OutlinedTextField(
-                        value = promptText,
-                        onValueChange = { promptText = it },
-                        label = { Text("البرومبت النهائي — قابل للتحرير اليدوي") },
-                        minLines = 12,
-                        modifier = Modifier.fillMaxWidth()
+        if (generationState?.resultPending == true) {
+            viewModel?.consumeResultNavigation()
+        }
+    }
+
+    fun updatePrompt(value: String) {
+        promptText = value
+        session.promptText = value
+        val checked = QualityChecker.check(value, draft, session.isImageInspired)
+        qualityReport = checked
+        session.report = checked
+        val nextCritique = Critique.critique(draft, checked)
+        critique = nextCritique
+        session.critique = nextCritique
+        isSaved = false
+    }
+
+    fun saveToProject() {
+        if (saving || promptText.isBlank()) return
+        saving = true
+        saveError = false
+        val name = projectName.trim().ifBlank { "موجه — " + draft.summary.take(30) }
+        val content = promptText
+        scope.launch {
+            try {
+                val projectId = container.db.withTransaction {
+                    val id = container.db.projectDao().insert(
+                        ProjectEntity(name = name, description = draft.summary, kind = "prompt")
                     )
-                    ActionGroup {
-                        OutlinedButton(onClick = {
-                            if (Exporter.copyToClipboard(context, promptText))
-                                Toast.makeText(context, "تم النسخ إلى الحافظة", Toast.LENGTH_SHORT).show()
-                        }) { Text("نسخ") }
-                    }
-                }
-                1 -> {
-                    Section("النية", draft.intent)
-                    Section("الملخص", draft.summary)
-                    Section("الأهداف", draft.goals)
-                    Section("الميزات", draft.features)
-                    Section("المتطلبات", draft.requirements)
-                    Section("القيود", draft.constraints)
-                    Section("الأسئلة المفتوحة", draft.questions)
-                }
-                2 -> {
-                    if (critique == null) { Text("لا نقد متاح") } else {
-                        Section("نقاط القوة", critique.strengths)
-                        Section("النواقص", critique.weaknesses)
-                        Section("المخاطر", critique.risks)
-                        Section("اقتراحات التحسين", critique.suggestions)
-                    }
-                }
-                3 -> {
-                    if (draft.assumptions.isEmpty()) Text("لا افتراضات — الوصف كان كافياً")
-                    draft.assumptions.forEach { Text("• " + it) }
-                }
-                4 -> {
-                    if (report == null) { Text("لا تقرير جودة") } else {
-                        Text(
-                            "درجة الجودة: " + report.score + " / 100",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = if (report.score >= 70)
-                                MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.error
+                    container.db.promptDao().insert(
+                        PromptEntity(
+                            projectId = id,
+                            title = draft.summary.take(50),
+                            content = content,
+                            goal = session.goal,
+                            tech = session.tech,
+                            qualityScore = qualityReport?.score ?: 0,
+                            isImageInspired = session.isImageInspired
                         )
-                        if (report.missing.isEmpty()) {
-                            Text("البرومبت مكتمل الأقسام — لا نواقص بعد الإصلاح التلقائي إن طُبّق.")
-                        } else {
-                            Section("أقسام ناقصة (خُصم 7 لكل قسم)", report.missing)
-                        }
-                        Section("تفاصيل الفحص", report.findings)
-                    }
-                }
-                5 -> {
-                    OutlinedTextField(
-                        value = projectName,
-                        onValueChange = { projectName = it },
-                        label = { Text("اسم مشروع لحفظ الموجه فيه (اتركه فارغاً لإنشاء تلقائي)") },
-                        modifier = Modifier.fillMaxWidth()
                     )
-                    if (saving) ScreenNotice("جارٍ الحفظ في المشروع…", loading = true)
-                    if (saveError) ScreenNotice("تعذّر الحفظ. أعد المحاولة من زر الحفظ؛ سيبقى النص كما هو.")
-                    PrimaryActionButton(
-                        enabled = !saving && promptText.isNotBlank(),
-                        onClick = {
-                            saving = true
-                            saveError = false
-                            val name = projectName.trim().ifBlank { "موجه — " + draft.summary.take(30) }
-                            val content = promptText
-                            scope.launch {
-                                try {
-                                    val projectId = container.db.withTransaction {
-                                        val id = container.db.projectDao().insert(
-                                            ProjectEntity(name = name, description = draft.summary, kind = "prompt")
-                                        )
-                                        container.db.promptDao().insert(PromptEntity(
-                                            projectId = id, title = draft.summary.take(50), content = content,
-                                            goal = session.goal, tech = session.tech,
-                                            qualityScore = report?.score ?: 0, isImageInspired = session.isImageInspired
-                                        ))
-                                        // R25 — حفظ تحليل الصورة المنظم مع المشروع بدل إهماله بعد الاعتماد
-                                        session.imageAnalysis?.let { img ->
-                                            val ui = img.ui
-                                            container.db.imageAnalysisDao().insert(
-                                                ImageAnalysisEntity(
-                                                    projectId = id,
-                                                    screenType = img.screenType,
-                                                    componentsJson = SimpleJson.stringify(img.components),
-                                                    colorsJson = SimpleJson.stringify(img.colors),
-                                                    layout = img.layout,
-                                                    statesJson = SimpleJson.stringify(img.states),
-                                                    assumptionsJson = SimpleJson.stringify(img.assumptions),
-                                                    confidence = img.confidence,
-                                                    elementsJson = if (ui != null) UiAnalysisSerializer.encodeElements(ui.elements) else "[]",
-                                                    ocrJson = if (ui != null) UiAnalysisSerializer.encodeOcr(ui.ocrBlocks) else "[]",
-                                                    paletteJson = if (ui != null) UiAnalysisSerializer.encodePalette(ui.palette) else "[]",
-                                                    geometryJson = if (ui != null) UiAnalysisSerializer.encodeGeometry(ui.geometry) else "{}",
-                                                    direction = ui?.direction?.name ?: "LTR",
-                                                    isDark = ui?.isDark,
-                                                    sourceLabel = ui?.sourceLabel.orEmpty()
-                                                )
-                                            )
-                                        }
-                                        id
-                                    }
-                                    container.logActivity("save", "حفظ موجه في مشروع: " + name)
-                                    Toast.makeText(context, "تم الحفظ في المشروع", Toast.LENGTH_SHORT).show()
-                                    onSaved(projectId)
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (_: Exception) {
-                                    saveError = true
-                                } finally {
-                                    saving = false
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Outlined.Save, contentDescription = null)
-                        Text("حفظ في مشروع جديد", modifier = Modifier.padding(start = 8.dp))
+                    session.imageAnalysis?.let { image ->
+                        val ui = image.ui
+                        container.db.imageAnalysisDao().insert(
+                            ImageAnalysisEntity(
+                                projectId = id,
+                                screenType = image.screenType,
+                                componentsJson = SimpleJson.stringify(image.components),
+                                colorsJson = SimpleJson.stringify(image.colors),
+                                layout = image.layout,
+                                statesJson = SimpleJson.stringify(image.states),
+                                assumptionsJson = SimpleJson.stringify(image.assumptions),
+                                confidence = image.confidence,
+                                elementsJson = if (ui != null) {
+                                    com.forgeprom.studio.core.ai.UiAnalysisSerializer.encodeElements(ui.elements)
+                                } else {
+                                    "[]"
+                                },
+                                ocrJson = if (ui != null) {
+                                    com.forgeprom.studio.core.ai.UiAnalysisSerializer.encodeOcr(ui.ocrBlocks)
+                                } else {
+                                    "[]"
+                                },
+                                paletteJson = if (ui != null) {
+                                    com.forgeprom.studio.core.ai.UiAnalysisSerializer.encodePalette(ui.palette)
+                                } else {
+                                    "[]"
+                                },
+                                geometryJson = if (ui != null) {
+                                    com.forgeprom.studio.core.ai.UiAnalysisSerializer.encodeGeometry(ui.geometry)
+                                } else {
+                                    "{}"
+                                },
+                                direction = ui?.direction?.name ?: "LTR",
+                                isDark = ui?.isDark,
+                                sourceLabel = ui?.sourceLabel.orEmpty()
+                            )
+                        )
                     }
+                    id
+                }
+                container.logActivity("save", "حفظ موجه في مشروع: " + name)
+                Toast.makeText(context, "تم الحفظ في المشروع", Toast.LENGTH_SHORT).show()
+                isSaved = true
+                onSaved(projectId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                saveError = true
+            } finally {
+                saving = false
+            }
+        }
+    }
 
-                    ActionGroup {
-                        OutlinedButton(onClick = { export(context, container, promptText, "md") }) { Text("Markdown") }
-                        OutlinedButton(onClick = { export(context, container, promptText, "txt") }) { Text("TXT") }
-                        OutlinedButton(onClick = { export(context, container, promptText, "json") }) { Text("JSON") }
-                    }
-                    Text(
-                        "التصدير بترميز UTF-8 يحافظ على العربية تماماً. JSON يتضمن البرومبت والتحليل معاً.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+    val qualityNotes = buildList {
+        qualityReport?.findings?.let { addAll(it) }
+        critique?.suggestions?.let { addAll(it) }
+    }.distinct()
+
+    val resultState = ResultUiState(
+        title = draft.summary.ifBlank { "موجه واجهة الزجاج السائل" },
+        dateLabel = dateLabel,
+        generatedPrompt = promptText,
+        composeCodeSnippet = session.imageAnalysis?.ui?.let { UiCodeSkeleton.generate(it) }.orEmpty(),
+        qualityScore = qualityReport?.score ?: 0,
+        qualityNotes = qualityNotes,
+        isSaved = isSaved
+    )
+
+    ResultScreen(
+        uiState = resultState,
+        onCopyContent = { text ->
+            if (text.isNotBlank()) {
+                clipboard.setText(AnnotatedString(text))
+                Toast.makeText(context, "تم النسخ إلى الحافظة", Toast.LENGTH_SHORT).show()
+            }
+        },
+        onSaveToProject = ::saveToProject,
+        onRegenerate = {
+            isSaved = false
+            saveError = false
+            onRegenerate()
+        },
+        onBack = onBack,
+        onPromptChange = ::updatePrompt,
+        isRegenerating = isRegenerating,
+        onOpenMenu = onOpenMenu,
+        footer = {
+            ResultWorkspaceFooter(
+                draft = draft,
+                critique = critique,
+                projectName = projectName,
+                onProjectNameChange = { projectName = it },
+                saving = saving,
+                saveError = saveError,
+                generationError = generationState?.error,
+                onExport = { format -> export(context, container, promptText, format) }
+            )
+        }
+    )
+}
+
+@Composable
+private fun ResultWorkspaceFooter(
+    draft: com.forgeprom.studio.domain.AnalysisDraft,
+    critique: com.forgeprom.studio.domain.CritiqueData?,
+    projectName: String,
+    onProjectNameChange: (String) -> Unit,
+    saving: Boolean,
+    saveError: Boolean,
+    generationError: String?,
+    onExport: (String) -> Unit
+) {
+    val colors = LiquidGlassTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        generationError?.let { message ->
+            LiquidGlassNoticeBanner(message = message)
+        }
+        if (saving) {
+            LiquidGlassNoticeBanner(message = "جارٍ الحفظ في المشروع…")
+        }
+        if (saveError) {
+            LiquidGlassNoticeBanner(message = "تعذّر الحفظ. أعد المحاولة من زر الحفظ؛ سيبقى النص كما هو.")
+        }
+
+        LiquidBentoCard(
+            title = "الحفظ والتصدير",
+            subtitle = "احفظ الموجّه في مشروع جديد أو صدّره بصيغة مناسبة",
+            icon = Icons.Outlined.Save,
+            accentTint = colors.accentSecondary
+        ) {
+            OutlinedTextField(
+                value = projectName,
+                onValueChange = onProjectNameChange,
+                label = { LocalizedText("اسم مشروع لحفظ الموجّه فيه (اختياري)") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = liquidGlassTextFieldColors(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LiquidGlassSecondaryButton(
+                    label = "Markdown",
+                    icon = Icons.Outlined.Download,
+                    compact = true,
+                    onClick = { onExport("md") },
+                    modifier = Modifier.weight(1f)
+                )
+                LiquidGlassSecondaryButton(
+                    label = "TXT",
+                    icon = Icons.Outlined.Download,
+                    compact = true,
+                    onClick = { onExport("txt") },
+                    modifier = Modifier.weight(1f)
+                )
+                LiquidGlassSecondaryButton(
+                    label = "JSON",
+                    icon = Icons.Outlined.Download,
+                    compact = true,
+                    onClick = { onExport("json") },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            LocalizedText(
+                text = "التصدير بترميز UTF-8 يحافظ على العربية تماماً. JSON يتضمن البرومبت والتحليل معاً.",
+                color = colors.textSecondary,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+
+        LiquidBentoCard(
+            title = "تفاصيل الفهم والنقد",
+            subtitle = "كل ما استند إليه التوليد وفحص الجودة",
+            icon = Icons.Outlined.CheckCircle,
+            accentTint = colors.accentPrimary
+        ) {
+            ResultDetailSection("النية", draft.intent)
+            ResultDetailSection("الملخص", draft.summary)
+            ResultDetailSection("الأهداف", draft.goals)
+            ResultDetailSection("الميزات", draft.features)
+            ResultDetailSection("المتطلبات", draft.requirements)
+            ResultDetailSection("القيود", draft.constraints)
+            ResultDetailSection("الافتراضات", draft.assumptions)
+            ResultDetailSection("الأسئلة المفتوحة", draft.questions)
+            critique?.let {
+                ResultDetailSection("نقاط القوة", it.strengths)
+                ResultDetailSection("النواقص", it.weaknesses)
+                ResultDetailSection("المخاطر", it.risks)
+                ResultDetailSection("اقتراحات التحسين", it.suggestions)
             }
         }
     }
 }
 
 @Composable
-private fun Section(title: String, items: List<String>) {
-    androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            if (items.isEmpty()) Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            items.forEach { Text("• " + it, style = MaterialTheme.typography.bodyMedium) }
-        }
+private fun ResultDetailSection(
+    title: String,
+    text: String
+) {
+    if (text.isBlank()) return
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        LocalizedText(
+            text = title,
+            color = LiquidGlassTheme.colors.textPrimary,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold
+        )
+        LocalizedText(
+            text = text,
+            color = LiquidGlassTheme.colors.textSecondary,
+            style = MaterialTheme.typography.bodySmall
+        )
     }
 }
 
 @Composable
-private fun Section(title: String, text: String) {
-    Section(title, listOf(text))
+private fun ResultDetailSection(
+    title: String,
+    items: List<String>
+) {
+    if (items.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        LocalizedText(
+            text = title,
+            color = LiquidGlassTheme.colors.textPrimary,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold
+        )
+        items.forEach { item ->
+            LocalizedText(
+                text = "• $item",
+                color = LiquidGlassTheme.colors.textSecondary,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
 }
 
-private fun export(context: android.content.Context, container: AppContainer, promptText: String, ext: String) {
+private fun export(
+    context: android.content.Context,
+    container: AppContainer,
+    promptText: String,
+    ext: String
+) {
     val draft = container.session.draft ?: run {
         Toast.makeText(context, "لا توجد نتيجة للتصدير.", Toast.LENGTH_SHORT).show()
         return

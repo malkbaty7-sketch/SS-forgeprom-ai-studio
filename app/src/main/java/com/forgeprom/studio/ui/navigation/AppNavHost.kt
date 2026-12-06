@@ -2,6 +2,7 @@ package com.forgeprom.studio.ui.navigation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -25,11 +25,15 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SettingsBrightness
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
@@ -37,17 +41,19 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.forgeprom.studio.R
@@ -57,24 +63,14 @@ import com.forgeprom.studio.ui.components.LiquidGlassFloatingBar
 import com.forgeprom.studio.ui.components.LiquidGlassIconButton
 import com.forgeprom.studio.ui.components.LiquidGlassNavItem
 import com.forgeprom.studio.ui.components.LiquidGlassTopBar
+import com.forgeprom.studio.ui.components.LiquidToastController
+import com.forgeprom.studio.ui.components.LiquidToastHost
+import com.forgeprom.studio.ui.components.LiquidTopMenu
+import com.forgeprom.studio.ui.components.LiquidTopMenuButton
+import com.forgeprom.studio.ui.components.LiquidTopMenuItem
+import com.forgeprom.studio.ui.components.LocalLiquidToast
 import com.forgeprom.studio.ui.i18n.Text
-import com.forgeprom.studio.ui.screens.AboutScreen
-import com.forgeprom.studio.ui.screens.AnalysisScreen
-import com.forgeprom.studio.ui.screens.BackupScreen
-import com.forgeprom.studio.ui.screens.CreateScreen
-import com.forgeprom.studio.ui.screens.DashboardScreen
-import com.forgeprom.studio.ui.screens.EditorScreen
-import com.forgeprom.studio.ui.screens.ImageScreen
-import com.forgeprom.studio.ui.screens.ModelsScreen
-import com.forgeprom.studio.ui.screens.ProjectChatScreen
-import com.forgeprom.studio.ui.screens.ProjectConversationsScreen
-import com.forgeprom.studio.ui.screens.ProjectDetailScreen
-import com.forgeprom.studio.ui.screens.ProjectsHomeScreen
-import com.forgeprom.studio.ui.screens.PromptLibraryScreen
-import com.forgeprom.studio.ui.screens.ResultScreen
-import com.forgeprom.studio.ui.screens.SettingsProvidersScreen
-import com.forgeprom.studio.ui.screens.SettingsProvidersTab
-import com.forgeprom.studio.ui.screens.StoryBooksScreen
+import com.forgeprom.studio.ui.screens.PromptBuilderSeed
 import com.forgeprom.studio.ui.state.ConversationsViewModel
 import com.forgeprom.studio.ui.state.EditorViewModel
 import com.forgeprom.studio.ui.state.GenerationViewModel
@@ -98,8 +94,6 @@ private val baseNavItems = listOf(
 @Composable
 fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
     val nav: NavHostController = rememberNavController()
-    // The generation workflow spans create → analysis → result and therefore
-    // shares one ViewModel at the navigation graph owner scope.
     val generationViewModel: GenerationViewModel = appViewModel(container)
     val projectsViewModel: ProjectsViewModel = appViewModel(container)
     val editorViewModel: EditorViewModel = appViewModel(container)
@@ -119,6 +113,14 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
 
     val colors = LiquidGlassTheme.colors
     val themeState = LiquidGlassTheme.state
+    val hazeState = remember { HazeState() }
+    val toastController = remember { LiquidToastController() }
+    var topMenuExpanded by remember { mutableStateOf(false) }
+    var promptSeed by remember { mutableStateOf<PromptBuilderSeed?>(null) }
+
+    LaunchedEffect(currentRoute) {
+        topMenuExpanded = false
+    }
 
     fun select(route: String) {
         if (currentRoute == route) return
@@ -133,9 +135,10 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
         Destinations.ANALYSIS -> "التحليل"
         Destinations.RESULT -> "النتيجة"
         Destinations.IMAGE -> "الصورة"
+        Destinations.TEMPLATES -> "مكتبة القوالب"
         Destinations.PROJECT_DETAIL -> "تفاصيل المشروع"
         Destinations.PROJECT_CONVERSATIONS -> "محادثات المشروع"
-        Destinations.PROJECT_CHAT -> "محادثة المشروع"
+        Destinations.PROJECT_CHAT -> "محادثات المشروع"
         Destinations.EDITOR -> "محرّر الموجّه"
         Destinations.BACKUP -> "النسخ الاحتياطي"
         Destinations.ABOUT -> "حول التطبيق"
@@ -145,273 +148,193 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
         else -> null
     }
     val activeTab = navItems.firstOrNull { it.route == currentRoute }
-    val activeDockRoute = if (currentRoute == Destinations.PROVIDERS) Destinations.SETTINGS else currentRoute
+    val activeDockRoute = when (currentRoute) {
+        Destinations.PROVIDERS -> Destinations.SETTINGS
+        Destinations.TEMPLATES -> Destinations.CREATE
+        else -> currentRoute
+    }
     val edgeToEdgeBottomScreen = currentRoute == Destinations.PROJECTS ||
         currentRoute == Destinations.SETTINGS ||
         currentRoute == Destinations.PROVIDERS
-    val hazeState = remember { HazeState() }
+    val fullScreenRoute = currentRoute == Destinations.IMAGE || currentRoute == Destinations.RESULT
 
     LiquidMeshBackground(hazeState = hazeState) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = maxWidth >= 720.dp && maxHeight >= 500.dp
-            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            val glassBottomClearance = if (wide) 24.dp else 98.dp + navBarBottom
-            val contentModifier = if (wide) {
-                Modifier.navigationBarsPadding()
-            } else if (edgeToEdgeBottomScreen) {
-                Modifier
-            } else {
-                Modifier
-                    .navigationBarsPadding()
-                    .padding(bottom = 86.dp)
-            }
+        CompositionLocalProvider(LocalLiquidToast provides toastController) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val wide = maxWidth >= 720.dp && maxHeight >= 500.dp
+                val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                val glassBottomClearance = if (wide) 24.dp else 98.dp + navBarBottom
+                val contentModifier = when {
+                    fullScreenRoute -> Modifier
+                    wide -> Modifier.navigationBarsPadding()
+                    edgeToEdgeBottomScreen -> Modifier
+                    else -> Modifier
+                        .navigationBarsPadding()
+                        .padding(bottom = 86.dp)
+                }
 
-            val themeIcon = when (themeState.themeMode) {
-                ThemeMode.SYSTEM -> Icons.Outlined.SettingsBrightness
-                ThemeMode.LIGHT -> Icons.Outlined.LightMode
-                ThemeMode.DARK -> Icons.Outlined.DarkMode
-            }
+                val themeIcon = when (themeState.themeMode) {
+                    ThemeMode.SYSTEM -> Icons.Outlined.SettingsBrightness
+                    ThemeMode.LIGHT -> Icons.Outlined.LightMode
+                    ThemeMode.DARK -> Icons.Outlined.DarkMode
+                }
 
-            Box(Modifier.fillMaxSize()) {
-                Column(Modifier.fillMaxSize()) {
-                    LiquidGlassTopBar(
-                        title = detailTitle ?: activeTab?.label ?: "Forgeprom",
-                        onBack = if (detailTitle != null) {
-                            { nav.popBackStack() }
-                        } else {
-                            null
-                        },
-                        leading = if (detailTitle == null) {
-                            {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(colors.glassChip)
-                                        .border(
-                                            width = 0.9.dp,
-                                            brush = LiquidGlassTheme.specularBorderBrush(colors),
-                                            shape = RoundedCornerShape(12.dp)
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_brand),
-                                        contentDescription = null,
-                                        tint = colors.accentPrimary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        } else {
-                            null
-                        },
-                        actions = {
-                            LiquidGlassIconButton(
-                                icon = themeIcon,
-                                contentDescription = "المظهر",
-                                onClick = { themeState.cycleMode() },
-                                size = 36.dp,
-                                tint = colors.iconPrimary
-                            )
-                        }
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                    ) {
-                        if (wide) {
-                            NavigationRail(
-                                containerColor = colors.glassDock,
-                                contentColor = colors.textPrimary
-                            ) {
-                                navItems.forEach { tab ->
-                                    val selected = activeDockRoute == tab.route
-                                    NavigationRailItem(
-                                        selected = selected,
-                                        onClick = { select(tab.route) },
-                                        icon = {
+                Box(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize()) {
+                        if (!fullScreenRoute) {
+                            LiquidGlassTopBar(
+                                title = detailTitle ?: activeTab?.label ?: "Forgeprom",
+                                onBack = if (detailTitle != null) {
+                                    { nav.popBackStack() }
+                                } else {
+                                    null
+                                },
+                                leading = if (detailTitle == null) {
+                                    {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(colors.glassChip)
+                                                .border(
+                                                    width = 0.9.dp,
+                                                    brush = LiquidGlassTheme.specularBorderBrush(colors),
+                                                    shape = RoundedCornerShape(12.dp)
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
                                             Icon(
-                                                if (selected) tab.selectedIcon else tab.icon,
-                                                contentDescription = tab.label
+                                                painter = painterResource(R.drawable.ic_brand),
+                                                contentDescription = null,
+                                                tint = colors.accentPrimary,
+                                                modifier = Modifier.size(20.dp)
                                             )
-                                        },
-                                        label = { Text(tab.label) },
-                                        colors = NavigationRailItemDefaults.colors(
-                                            selectedIconColor = colors.activePillText,
-                                            selectedTextColor = colors.textPrimary,
-                                            indicatorColor = colors.activePillBg,
-                                            unselectedIconColor = colors.iconMuted,
-                                            unselectedTextColor = colors.textSecondary
-                                        )
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                                actions = {
+                                    LiquidTopMenuButton(
+                                        expanded = topMenuExpanded,
+                                        onClick = { topMenuExpanded = !topMenuExpanded }
+                                    )
+                                    LiquidGlassIconButton(
+                                        icon = themeIcon,
+                                        contentDescription = "المظهر",
+                                        onClick = { themeState.cycleMode() },
+                                        size = 36.dp,
+                                        tint = colors.iconPrimary
                                     )
                                 }
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .width(0.75.dp)
-                                    .background(colors.divider)
                             )
                         }
 
-                        Box(
+                        Row(
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxHeight()
-                                .hazeSource(state = hazeState, zIndex = 1f, key = "app-content")
-                                .then(contentModifier),
-                            contentAlignment = Alignment.TopCenter
+                                .fillMaxWidth()
                         ) {
-                            NavHost(
-                                navController = nav,
-                                startDestination = Destinations.DASHBOARD,
+                            if (wide && !fullScreenRoute) {
+                                NavigationRail(
+                                    containerColor = colors.glassDock,
+                                    contentColor = colors.textPrimary
+                                ) {
+                                    navItems.forEach { tab ->
+                                        val selected = activeDockRoute == tab.route
+                                        NavigationRailItem(
+                                            selected = selected,
+                                            onClick = { select(tab.route) },
+                                            icon = {
+                                                Icon(
+                                                    if (selected) tab.selectedIcon else tab.icon,
+                                                    contentDescription = tab.label
+                                                )
+                                            },
+                                            label = { Text(tab.label) },
+                                            colors = NavigationRailItemDefaults.colors(
+                                                selectedIconColor = colors.activePillText,
+                                                selectedTextColor = colors.textPrimary,
+                                                indicatorColor = colors.activePillBg,
+                                                unselectedIconColor = colors.iconMuted,
+                                                unselectedTextColor = colors.textSecondary
+                                            )
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .width(0.75.dp)
+                                        .background(colors.divider)
+                                )
+                            }
+
+                            Box(
                                 modifier = Modifier
-                                    .widthIn(max = 960.dp)
-                                    .fillMaxSize()
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .hazeSource(state = hazeState, zIndex = 1f, key = "app-content")
+                                    .then(contentModifier),
+                                contentAlignment = Alignment.TopCenter
                             ) {
-                                composable(Destinations.DASHBOARD) {
-                                    DashboardScreen(
-                                        container = container,
-                                        onCreate = { nav.navigate(Destinations.CREATE) },
-                                        onProjects = { select(Destinations.PROJECTS) },
-                                        onImage = { nav.navigate(Destinations.IMAGE) },
-                                        onAbout = { nav.navigate(Destinations.ABOUT) },
-                                        onPromptHistory = { nav.navigate(Destinations.PROMPT_LIBRARY) },
-                                        onStoryBooks = { nav.navigate(Destinations.STORY_BOOKS) }
-                                    )
-                                }
-                                composable(Destinations.CREATE) {
-                                    CreateScreen(
-                                        container = container,
-                                        viewModel = generationViewModel,
-                                        onAnalyzed = { nav.navigate(Destinations.ANALYSIS) }
-                                    )
-                                }
-                                composable(Destinations.ANALYSIS) {
-                                    AnalysisScreen(
-                                        container = container,
-                                        viewModel = generationViewModel,
-                                        onApproved = { nav.navigate(Destinations.RESULT) }
-                                    )
-                                }
-                                composable(Destinations.RESULT) {
-                                    ResultScreen(
-                                        container = container,
-                                        onSaved = { id -> nav.navigate(Destinations.projectDetail(id)) }
-                                    )
-                                }
-                                composable(Destinations.IMAGE) {
-                                    ImageScreen(
-                                        container = container,
-                                        generationViewModel = generationViewModel,
-                                        onUseAnalysis = { nav.navigate(Destinations.ANALYSIS) }
-                                    )
-                                }
-                                composable(Destinations.PROJECTS) {
-                                    ProjectsHomeScreen(
-                                        container = container,
-                                        viewModel = projectsViewModel,
-                                        onOpen = { id -> nav.navigate(Destinations.projectDetail(id)) },
-                                        onCreatePrompt = { select(Destinations.CREATE) },
-                                        onOpenImageAnalysis = { nav.navigate(Destinations.IMAGE) },
-                                        onOpenPromptLibrary = { nav.navigate(Destinations.PROMPT_LIBRARY) },
-                                        onOpenStoryBooks = { nav.navigate(Destinations.STORY_BOOKS) },
-                                        onOpenProviders = { nav.navigate(Destinations.PROVIDERS) },
-                                        onOpenSettings = { select(Destinations.SETTINGS) },
-                                        bottomBarClearance = glassBottomClearance
-                                    )
-                                }
-                                composable(Destinations.PROMPT_LIBRARY) {
-                                    PromptLibraryScreen(
-                                        container = container,
-                                        onOpenPrompt = { id -> nav.navigate(Destinations.editor(id)) }
-                                    )
-                                }
-                                composable(Destinations.STORY_BOOKS) {
-                                    StoryBooksScreen(container = container, viewModel = storyBooksViewModel)
-                                }
-                                composable(Destinations.PROJECT_DETAIL) { entry ->
-                                    val id = entry.arguments?.getString("id")?.toLongOrNull() ?: 0L
-                                    ProjectDetailScreen(
-                                        container = container,
-                                        projectId = id,
-                                        onOpenEditor = { promptId -> nav.navigate(Destinations.editor(promptId)) },
-                                        onOpenConversations = { projectId ->
-                                            nav.navigate(Destinations.projectConversations(projectId))
-                                        }
-                                    )
-                                }
-                                composable(Destinations.PROJECT_CONVERSATIONS) { entry ->
-                                    val projectId = entry.arguments?.getString("projectId")?.toLongOrNull() ?: 0L
-                                    ProjectConversationsScreen(
-                                        container = container,
-                                        viewModel = conversationsViewModel,
-                                        projectId = projectId,
-                                        onOpenConversation = { id -> nav.navigate(Destinations.projectChat(id)) }
-                                    )
-                                }
-                                composable(Destinations.PROJECT_CHAT) { entry ->
-                                    val conversationId = entry.arguments?.getString("conversationId")?.toLongOrNull() ?: 0L
-                                    ProjectChatScreen(
-                                        container = container,
-                                        viewModel = projectChatViewModel,
-                                        conversationId = conversationId,
-                                        onOpenModels = { select(Destinations.MODELS) },
-                                        onOpenSettings = { select(Destinations.SETTINGS) }
-                                    )
-                                }
-                                composable(Destinations.EDITOR) { entry ->
-                                    val promptId = entry.arguments?.getString("promptId")?.toLongOrNull() ?: 0L
-                                    EditorScreen(
-                                        container = container,
-                                        viewModel = editorViewModel,
-                                        promptId = promptId,
-                                        onDone = { nav.popBackStack() }
-                                    )
-                                }
-                                composable(Destinations.MODELS) {
-                                    ModelsScreen(
-                                        container = container,
-                                        onOpenProviders = { nav.navigate(Destinations.PROVIDERS) }
-                                    )
-                                }
-                                composable(Destinations.PROVIDERS) {
-                                    SettingsProvidersScreen(
-                                        container = container,
-                                        onBackup = { nav.navigate(Destinations.BACKUP) },
-                                        onAbout = { nav.navigate(Destinations.ABOUT) },
-                                        onSignOut = onSignOut,
-                                        initialTab = SettingsProvidersTab.PROVIDERS,
-                                        bottomBarClearance = glassBottomClearance
-                                    )
-                                }
-                                composable(Destinations.SETTINGS) {
-                                    SettingsProvidersScreen(
-                                        container = container,
-                                        onBackup = { nav.navigate(Destinations.BACKUP) },
-                                        onAbout = { nav.navigate(Destinations.ABOUT) },
-                                        onSignOut = onSignOut,
-                                        initialTab = SettingsProvidersTab.SETTINGS,
-                                        bottomBarClearance = glassBottomClearance
-                                    )
-                                }
-                                composable(Destinations.BACKUP) { BackupScreen(container = container) }
-                                composable(Destinations.ABOUT) { AboutScreen() }
+                                ForgePromNavGraph(
+                                    navController = nav,
+                                    container = container,
+                                    generationViewModel = generationViewModel,
+                                    projectsViewModel = projectsViewModel,
+                                    editorViewModel = editorViewModel,
+                                    conversationsViewModel = conversationsViewModel,
+                                    projectChatViewModel = projectChatViewModel,
+                                    storyBooksViewModel = storyBooksViewModel,
+                                    promptSeed = promptSeed,
+                                    onConsumePromptSeed = { promptSeed = null },
+                                    onApplyTemplate = { promptSeed = it },
+                                    onSelectTab = ::select,
+                                    onOpenTopMenu = { topMenuExpanded = true },
+                                    onSignOut = onSignOut,
+                                    glassBottomClearance = glassBottomClearance,
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
                         }
                     }
-                }
 
-                if (!wide) {
-                    LiquidGlassFloatingBar(
-                        items = navItems,
-                        currentRoute = activeDockRoute,
-                        onSelect = ::select,
-                        hazeState = hazeState,
-                        modifier = Modifier.align(Alignment.BottomCenter)
+                    if (!wide && !fullScreenRoute) {
+                        LiquidGlassFloatingBar(
+                            items = navItems,
+                            currentRoute = activeDockRoute,
+                            onSelect = ::select,
+                            hazeState = hazeState,
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                        )
+                    }
+
+                    LiquidTopMenu(
+                        visible = topMenuExpanded,
+                        onDismiss = { topMenuExpanded = false },
+                        items = listOf(
+                            LiquidTopMenuItem("المشاريع", Icons.Outlined.Folder, colors.accentPrimary) {
+                                select(Destinations.PROJECTS)
+                            },
+                            LiquidTopMenuItem("تحليل الصور", Icons.Outlined.Image, colors.accentCyan) {
+                                nav.navigate(Destinations.IMAGE)
+                            },
+                            LiquidTopMenuItem("القوالب", Icons.Outlined.MenuBook, colors.accentGold) {
+                                nav.navigate(Destinations.TEMPLATES)
+                            },
+                            LiquidTopMenuItem("المزودون", Icons.Outlined.Cloud, colors.actionBlue) {
+                                nav.navigate(Destinations.PROVIDERS)
+                            },
+                            LiquidTopMenuItem("الإعدادات", Icons.Outlined.Settings, colors.bentoPurple) {
+                                select(Destinations.SETTINGS)
+                            }
+                        )
+                    )
+
+                    LiquidToastHost(
+                        controller = toastController,
+                        bottomPadding = if (fullScreenRoute) 24.dp else 96.dp
                     )
                 }
             }

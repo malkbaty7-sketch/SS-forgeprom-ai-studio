@@ -128,6 +128,7 @@ import com.forgeprom.studio.ui.components.GlassNoticeTone
 import com.forgeprom.studio.ui.components.LiquidBentoCard
 import com.forgeprom.studio.ui.components.LiquidBentoMetricTile
 import com.forgeprom.studio.ui.components.LiquidBentoRow
+import com.forgeprom.studio.ui.components.LiquidDialog
 import com.forgeprom.studio.ui.components.LiquidGlassActionButton
 import com.forgeprom.studio.ui.components.LiquidGlassCapsule
 import com.forgeprom.studio.ui.components.LiquidGlassIconButton
@@ -276,6 +277,7 @@ fun SettingsProvidersScreen(
     val settings by container.settings.settings.collectAsState(initial = AppSettings())
     val hubState by container.providerConnections.state.collectAsState()
     var activeTab by remember { mutableStateOf(initialTab) }
+    var providerConfig by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(initialTab) {
         activeTab = initialTab
@@ -395,7 +397,8 @@ fun SettingsProvidersScreen(
                     onBackup = onBackup,
                     onAbout = onAbout,
                     onSignOut = onSignOut,
-                    onOpenProvidersTab = { activeTab = SettingsProvidersTab.PROVIDERS }
+                    onOpenProvidersTab = { activeTab = SettingsProvidersTab.PROVIDERS },
+                    onOpenProviderConfig = { providerConfig = it }
                 )
 
                 SettingsProvidersTab.PROVIDERS -> ProvidersGlassPane(
@@ -406,6 +409,14 @@ fun SettingsProvidersScreen(
             }
         }
     }
+
+    providerConfig?.let { provider ->
+        ProviderConfigSheet(
+            container = container,
+            initialProvider = provider,
+            onDismiss = { providerConfig = null }
+        )
+    }
 }
 
 @Composable
@@ -415,7 +426,8 @@ private fun SettingsGlassPane(
     onBackup: () -> Unit,
     onAbout: () -> Unit,
     onSignOut: () -> Unit,
-    onOpenProvidersTab: () -> Unit
+    onOpenProvidersTab: () -> Unit,
+    onOpenProviderConfig: (String) -> Unit
 ) {
     val colors = LiquidGlassTheme.colors
     val scope = rememberCoroutineScope()
@@ -506,7 +518,7 @@ private fun SettingsGlassPane(
             } else {
                 "ربط النماذج المحلية عبر الشبكة"
             },
-            onOpenProviderConfig = { onOpenProvidersTab() },
+            onOpenProviderConfig = onOpenProviderConfig,
             onBackupClick = onBackup
         )
 
@@ -1581,26 +1593,18 @@ private fun ProvidersGlassPane(
     }
 
     deletingConnection?.let { conn ->
-        AlertDialog(
-            onDismissRequest = { deletingConnection = null },
-            containerColor = colors.glassDialog,
-            titleContentColor = colors.textPrimary,
-            textContentColor = colors.textSecondary,
-            title = { LocalizedText("حذف الاتصال") },
-            text = {
-                LocalizedText("سيُحذف الاتصال «${conn.name}» ومفتاحه المشفّر من هذا الجهاز. لن تتأثر محادثاتك المحفوظة.")
+        LiquidDialog(
+            title = "حذف الاتصال",
+            text = "سيُحذف الاتصال «${conn.name}» ومفتاحه المشفّر من هذا الجهاز. لن تتأثر محادثاتك المحفوظة.",
+            confirmLabel = "حذف",
+            onConfirm = {
+                container.providerConnections.delete(conn.id)
+                deletingConnection = null
+                bannerTone = GlassNoticeTone.Info
+                bannerMessage = "تم حذف الاتصال «${conn.name}»."
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    container.providerConnections.delete(conn.id)
-                    deletingConnection = null
-                    bannerTone = GlassNoticeTone.Info
-                    bannerMessage = "تم حذف الاتصال «${conn.name}»."
-                }) { LocalizedText("حذف", color = colors.danger) }
-            },
-            dismissButton = {
-                TextButton(onClick = { deletingConnection = null }) { LocalizedText("إلغاء") }
-            }
+            onDismiss = { deletingConnection = null },
+            destructive = true
         )
     }
 }

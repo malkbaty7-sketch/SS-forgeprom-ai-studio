@@ -32,6 +32,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Code
@@ -112,6 +114,7 @@ import com.forgeprom.studio.ui.components.LiquidGlassSectionHeader
 import com.forgeprom.studio.ui.components.LiquidGlassSegment
 import com.forgeprom.studio.ui.components.LiquidGlassSegmentedControl
 import com.forgeprom.studio.ui.components.LiquidGlassStatusPill
+import com.forgeprom.studio.ui.components.LiquidDialog
 import com.forgeprom.studio.ui.components.LiquidGlassSurface
 import com.forgeprom.studio.ui.components.LiquidPillTab
 import com.forgeprom.studio.ui.components.LiquidQuickActionsOverlay
@@ -622,6 +625,7 @@ fun ProjectsHomeScreen(
     onCreatePrompt: (() -> Unit)? = null,
     onOpenImageAnalysis: (() -> Unit)? = null,
     onOpenPromptLibrary: (() -> Unit)? = null,
+    onOpenTemplates: (() -> Unit)? = null,
     onOpenStoryBooks: (() -> Unit)? = null,
     onOpenProviders: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
@@ -872,7 +876,7 @@ fun ProjectsHomeScreen(
                         templatesCount = promptCount,
                         onQuickStartClick = { (onOpenProviders ?: onOpenSettings)?.invoke() ?: openForm() },
                         onImageAnalysisClick = { onOpenImageAnalysis?.invoke() ?: openForm() },
-                        onTemplatesClick = { (onOpenPromptLibrary ?: onCreatePrompt)?.invoke() ?: openForm() },
+                        onTemplatesClick = { (onOpenTemplates ?: onOpenPromptLibrary ?: onCreatePrompt)?.invoke() ?: openForm() },
                         onLatestClick = { spotlight?.let { onOpen(it.id) } ?: openForm() }
                     )
                 }
@@ -949,6 +953,15 @@ fun ProjectsHomeScreen(
                                     label = "الموجهات السابقة",
                                     icon = Icons.Outlined.History,
                                     onClick = onOpenPromptLibrary
+                                )
+                            }
+                        }
+                        if (onOpenTemplates != null) {
+                            item(key = "cap-templates") {
+                                LiquidGlassCapsule(
+                                    label = "مكتبة القوالب",
+                                    icon = Icons.Outlined.AutoAwesome,
+                                    onClick = onOpenTemplates
                                 )
                             }
                         }
@@ -1270,36 +1283,19 @@ fun ProjectsHomeScreen(
     }
 
     deleting?.let { project ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            containerColor = colors.glassDialog,
-            titleContentColor = colors.textPrimary,
-            textContentColor = colors.textSecondary,
-            title = { LocalizedText(stringResource(R.string.project_delete)) },
-            text = {
-                LocalizedText(
-                    stringResource(
-                        R.string.project_delete_confirmation,
-                        "\u2068${project.name}\u2069"
-                    )
-                )
+        LiquidDialog(
+            title = stringResource(R.string.project_delete),
+            text = stringResource(
+                R.string.project_delete_confirmation,
+                "\u2068${project.name}\u2069"
+            ),
+            confirmLabel = stringResource(R.string.action_delete),
+            onConfirm = {
+                deleting = null
+                viewModel.delete(project)
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleting = null
-                    viewModel.delete(project)
-                }) {
-                    LocalizedText(
-                        stringResource(R.string.action_delete),
-                        color = colors.danger
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleting = null }) {
-                    LocalizedText(stringResource(R.string.action_cancel))
-                }
-            }
+            onDismiss = { deleting = null },
+            destructive = true
         )
     }
 }
