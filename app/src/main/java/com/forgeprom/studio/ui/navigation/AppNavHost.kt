@@ -320,6 +320,7 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                                         onOpenPromptLibrary = { nav.navigate(Destinations.PROMPT_LIBRARY) },
                                         onOpenStoryBooks = { nav.navigate(Destinations.STORY_BOOKS) },
                                         onOpenProviders = { nav.navigate(Destinations.PROVIDERS) },
+                                        onOpenSettings = { select(Destinations.SETTINGS) },
                                         bottomBarClearance = glassBottomClearance
                                     )
                                 }
