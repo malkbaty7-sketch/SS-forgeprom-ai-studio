@@ -75,6 +75,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -657,6 +659,7 @@ fun LiquidGlassActionButton(
     compact: Boolean = false
 ) {
     val colors = LiquidGlassTheme.colors
+    val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -702,7 +705,10 @@ fun LiquidGlassActionButton(
                 indication = LocalIndication.current,
                 enabled = enabled,
                 role = Role.Button,
-                onClick = onClick
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                }
             )
             .padding(
                 horizontal = if (compact) 14.dp else 18.dp,
@@ -1232,6 +1238,7 @@ fun LiquidGlassFloatingBar(
     blurEnabled: Boolean = LiquidGlassTheme.state.effectiveBlurEnabled
 ) {
     val colors = LiquidGlassTheme.colors
+    val haptics = LocalHapticFeedback.current
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -1295,7 +1302,10 @@ fun LiquidGlassFloatingBar(
                             .semantics {
                                 selected = isSelected
                             }
-                            .clickable(role = Role.Tab) { onSelect(item.route) }
+                            .clickable(role = Role.Tab) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelect(item.route)
+                            }
                             .padding(horizontal = 4.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {

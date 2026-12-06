@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -25,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.forgeprom.studio.core.AppContainer
 import com.forgeprom.studio.core.common.UiState
 import com.forgeprom.studio.core.settings.AppSettings
+import com.forgeprom.studio.ui.components.GlassShimmer
 import com.forgeprom.studio.ui.components.PrimaryActionButton
 import com.forgeprom.studio.ui.components.ScreenNotice
 import com.forgeprom.studio.ui.components.SectionCard
@@ -113,7 +113,7 @@ fun AnalysisScreen(
         }
 
         if (state.generation is UiState.Loading) {
-            CircularProgressIndicator()
+            GlassShimmer(modifier = Modifier.fillMaxWidth())
         } else {
             PrimaryActionButton(
                 onClick = {

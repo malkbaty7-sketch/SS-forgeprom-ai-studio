@@ -94,6 +94,7 @@ import com.forgeprom.studio.core.registry.FeatureRegistry
 import com.forgeprom.studio.core.settings.AppSettings
 import com.forgeprom.studio.core.util.Connectivity
 import com.forgeprom.studio.ui.components.GlassElevation
+import com.forgeprom.studio.ui.components.GlassShimmer
 import com.forgeprom.studio.ui.components.LiquidBentoCard
 import com.forgeprom.studio.ui.components.LiquidEmptyState
 import com.forgeprom.studio.ui.components.LiquidGlassActionButton
@@ -102,6 +103,8 @@ import com.forgeprom.studio.ui.components.LiquidGlassIconButton
 import com.forgeprom.studio.ui.components.LiquidGlassNoticeBanner
 import com.forgeprom.studio.ui.components.LiquidGlassSurface
 import com.forgeprom.studio.ui.components.LiquidPillTab
+import com.forgeprom.studio.ui.components.LiquidTopMenuButton
+import com.forgeprom.studio.ui.components.LocalLiquidToast
 import com.forgeprom.studio.ui.components.liquidGlassTextFieldColors
 import com.forgeprom.studio.ui.i18n.Text as LocalizedText
 import com.forgeprom.studio.ui.state.GenerationViewModel
@@ -252,7 +255,8 @@ fun ImageScreen(
     container: AppContainer,
     generationViewModel: GenerationViewModel,
     onUseAnalysis: () -> Unit,
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    onOpenMenu: (() -> Unit)? = null
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val settings by container.settings.settings.collectAsStateWithLifecycle(
@@ -263,6 +267,7 @@ fun ImageScreen(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    val toast = LocalLiquidToast.current
 
     var cloudMode by remember { mutableStateOf(false) }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
@@ -316,6 +321,11 @@ fun ImageScreen(
         error = null
     }
 
+    fun reportError(message: String) {
+        error = message
+        toast.showError(message)
+    }
+
     fun analyzeSelectedImage() {
         error = null
         result = null
@@ -324,30 +334,30 @@ fun ImageScreen(
         showCode = false
         val uri = imageUri
         if (uri == null) {
-            error = "اختر صورة أولاً"
+            reportError("اختر صورة أولاً")
             return
         }
         if (!legalOnly) {
-            error = "يجب الإقرار بأن الاستخدام استلهام فقط"
+            reportError("يجب الإقرار بأن الاستخدام استلهام فقط")
             return
         }
         val activeConn = cloudConnections.firstOrNull { it.id == selectedConnectionId }
         if (cloudMode && !settings.cloudConsent) {
-            error = "موافقة السحابة غير ممنوحة — فعّلها من الإعدادات أولاً (لا يُرسل شيء دون موافقة)"
+            reportError("موافقة السحابة غير ممنوحة — فعّلها من الإعدادات أولاً (لا يُرسل شيء دون موافقة)")
             return
         }
         if (cloudMode && !Connectivity.isOnline(context)) {
-            error = "لا اتصال بالإنترنت — التحليل سحابي"
+            reportError("لا اتصال بالإنترنت — التحليل سحابي")
             return
         }
         if (cloudMode && activeConn == null && container.apiKeys.geminiKey().isBlank()) {
-            error = "أدخل مفتاح Gemini من الإعدادات أو اختر اتصال مزود مفعّل"
+            reportError("أدخل مفتاح Gemini من الإعدادات أو اختر اتصال مزود مفعّل")
             return
         }
         if (cloudMode && activeConn != null && activeConn.requiresKey &&
             container.apiKeys.connectionKey(activeConn.id).isBlank()
         ) {
-            error = "مفتاح الاتصال (${activeConn.name}) غير مضبوط في مركز المزودين"
+            reportError("مفتاح الاتصال (${activeConn.name}) غير مضبوط في مركز المزودين")
             return
         }
 
@@ -396,14 +406,17 @@ fun ImageScreen(
                     "image",
                     if (useCloud) "تحليل صورة عبر $providerLabel" else "تحليل صورة محلي"
                 )
+                toast.showSuccess("اكتمل التحليل — ${analysis.colors.size} ألوان و${uiState?.elements?.size ?: 0} عنصراً")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = if (e is IllegalArgumentException || e is SecurityException) {
-                    e.message ?: "تعذّر تحليل الصورة."
-                } else {
-                    "تعذّر تحليل الصورة. تحقّق من الملف وإعدادات المحرك."
-                }
+                reportError(
+                    if (e is IllegalArgumentException || e is SecurityException) {
+                        e.message ?: "تعذّر تحليل الصورة."
+                    } else {
+                        "تعذّر تحليل الصورة. تحقّق من الملف وإعدادات المحرك."
+                    }
+                )
             } finally {
                 busy = false
             }
@@ -455,7 +468,7 @@ fun ImageScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            ImageGlassTopBar(onBack = onBack, onPickImage = { picker.launch("image/*") })
+            ImageGlassTopBar(onBack = onBack, onPickImage = { picker.launch("image/*") }, onOpenMenu = onOpenMenu)
             ImageAnalysisModeTabs(
                 selected = displayMode,
                 onSelect = { displayMode = it }
@@ -484,6 +497,17 @@ fun ImageScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    if (busy) {
+                        item(key = "analysis-loading-shimmer") {
+                            GlassShimmer(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(86.dp),
+                                shape = RoundedCornerShape(22.dp)
+                            )
+                        }
+                    }
+
                     item(key = "analysis-options") {
                         ImageAnalysisOptionsCard(
                             cloudMode = cloudMode,
@@ -635,7 +659,8 @@ fun ImageScreen(
 @Composable
 private fun ImageGlassTopBar(
     onBack: () -> Unit,
-    onPickImage: () -> Unit
+    onPickImage: () -> Unit,
+    onOpenMenu: (() -> Unit)? = null
 ) {
     val palette = LocalLiquidPalette.current
     val backIcon = Icons.AutoMirrored.Rounded.ArrowBack
@@ -662,13 +687,22 @@ private fun ImageGlassTopBar(
                 fontWeight = FontWeight.ExtraBold
             )
         )
-        LiquidGlassIconButton(
-            icon = Icons.Rounded.AddPhotoAlternate,
-            contentDescription = "اختيار صورة",
-            onClick = onPickImage,
-            size = 44.dp,
-            tint = palette.primaryText
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LiquidGlassIconButton(
+                icon = Icons.Rounded.AddPhotoAlternate,
+                contentDescription = "اختيار صورة",
+                onClick = onPickImage,
+                size = 44.dp,
+                tint = palette.primaryText
+            )
+            if (onOpenMenu != null) {
+                LiquidTopMenuButton(
+                    expanded = false,
+                    onClick = onOpenMenu,
+                    modifier = Modifier
+                )
+            }
+        }
     }
 }
 

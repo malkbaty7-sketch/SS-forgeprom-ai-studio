@@ -27,6 +27,17 @@ class PromptTemplatesTest {
     }
 
     @Test
+    fun `golden dashboard templates are available for one tap application`() {
+        val goldenIds = setOf("compose-screen", "color-system", "professional-prompt")
+        assertTrue(PromptTemplates.all.map { it.id }.containsAll(goldenIds))
+        goldenIds.forEach { id ->
+            val template = requireNotNull(PromptTemplates.byId(id))
+            assertTrue(template.title.isNotBlank())
+            assertTrue(template.idea.length > 80)
+        }
+    }
+
+    @Test
     fun `template ideas are analyzable locally`() {
         PromptTemplates.all.forEach { template ->
             val draft = IdeaAnalyzer.analyze(template.idea, template.goal, template.tech)

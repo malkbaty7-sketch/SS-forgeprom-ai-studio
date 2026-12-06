@@ -36,7 +36,6 @@ import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.BookmarkAdded
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,7 +79,9 @@ import com.forgeprom.studio.core.util.Exporter
 import com.forgeprom.studio.domain.Critique
 import com.forgeprom.studio.domain.QualityChecker
 import com.forgeprom.studio.ui.components.LiquidBentoCard
+import com.forgeprom.studio.ui.components.GlassShimmer
 import com.forgeprom.studio.ui.components.LiquidGlassIconButton
+import com.forgeprom.studio.ui.components.LiquidTopMenuButton
 import com.forgeprom.studio.ui.components.LiquidGlassNoticeBanner
 import com.forgeprom.studio.ui.components.LiquidGlassSecondaryButton
 import com.forgeprom.studio.ui.components.LiquidGlassSurface
@@ -135,7 +136,8 @@ fun ResultScreen(
     onPromptChange: ((String) -> Unit)? = null,
     isRegenerating: Boolean = false,
     modifier: Modifier = Modifier,
-    footer: @Composable ColumnScope.() -> Unit = {}
+    footer: @Composable ColumnScope.() -> Unit = {},
+    onOpenMenu: (() -> Unit)? = null
 ) {
     val palette = LocalLiquidPalette.current
     var selectedTab by remember { mutableStateOf(ResultTab.PROMPT) }
@@ -164,21 +166,23 @@ fun ResultScreen(
                     size = 44.dp,
                     tint = palette.primaryText
                 )
-                LiquidGlassIconButton(
-                    icon = Icons.Rounded.Refresh,
-                    contentDescription = "إعادة التوليد",
-                    onClick = onRegenerate,
-                    enabled = !isRegenerating,
-                    size = 44.dp,
-                    tint = palette.primaryText
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LiquidGlassIconButton(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = "إعادة التوليد",
+                        onClick = onRegenerate,
+                        enabled = !isRegenerating,
+                        size = 44.dp,
+                        tint = palette.primaryText
+                    )
+                    if (onOpenMenu != null) {
+                        LiquidTopMenuButton(expanded = false, onClick = onOpenMenu)
+                    }
+                }
             }
 
             if (isRegenerating) {
-                CircularProgressIndicator(
-                    color = palette.activePillBg,
-                    modifier = Modifier.size(28.dp)
-                )
+                GlassShimmer(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
                 Spacer(Modifier.height(8.dp))
                 LocalizedText(
                     text = "جارٍ إعادة التوليد…",
@@ -505,7 +509,8 @@ fun ResultScreen(
     onSaved: (Long) -> Unit,
     onBack: () -> Unit = {},
     onRegenerate: () -> Unit = {},
-    viewModel: GenerationViewModel? = null
+    viewModel: GenerationViewModel? = null,
+    onOpenMenu: (() -> Unit)? = null
 ) {
     val session = container.session
     val draft = session.draft
@@ -670,6 +675,7 @@ fun ResultScreen(
         onBack = onBack,
         onPromptChange = ::updatePrompt,
         isRegenerating = isRegenerating,
+        onOpenMenu = onOpenMenu,
         footer = {
             ResultWorkspaceFooter(
                 draft = draft,
