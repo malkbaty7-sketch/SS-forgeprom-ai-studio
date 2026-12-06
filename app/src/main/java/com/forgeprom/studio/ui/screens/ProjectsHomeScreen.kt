@@ -128,11 +128,11 @@ fun projectKindMeta(kind: String): ProjectKindMeta = when (kind.lowercase(Locale
 
 private fun projectKindAccent(kind: String, colors: LiquidGlassColors): Color =
     when (kind.lowercase(Locale.ROOT)) {
-        "app" -> colors.accentSecondary
-        "feature" -> colors.accentCyan
-        "edit" -> colors.accentGold
-        "analysis" -> colors.success
-        else -> colors.accentPrimary
+        "app" -> colors.bentoBlue.copy(alpha = 1f)
+        "feature" -> colors.bentoEmerald.copy(alpha = 1f)
+        "edit" -> colors.bentoGold.copy(alpha = 1f)
+        "analysis" -> colors.actionBlue
+        else -> colors.bentoPurple.copy(alpha = 1f)
     }
 
 /**
