@@ -623,6 +623,7 @@ fun ForgePromLiquidTheme(
     themeMode: AppThemeMode = AppThemeMode.DARK,
     glassStyle: GlassStyle = GlassStyle.LIQUID_GLASS,
     reduceTransparency: Boolean = false,
+    onThemeModeChange: ((AppThemeMode) -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -630,6 +631,9 @@ fun ForgePromLiquidTheme(
             themeMode = themeMode.toThemeMode(),
             glassStyle = glassStyle,
             reduceTransparency = reduceTransparency,
+            onThemeModeChange = onThemeModeChange?.let { callback ->
+                { next -> callback(next.toAppThemeMode()) }
+            },
             content = content
         )
     }
