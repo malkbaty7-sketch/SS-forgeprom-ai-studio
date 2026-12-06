@@ -37,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -182,7 +183,7 @@ fun LiquidToast(
             )
             Text(
                 text = message,
-                color = palette.primaryText,
+                color = palette.textPrimary,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier
                     .weight(1f)
@@ -194,7 +195,7 @@ fun LiquidToast(
                     contentDescription = "إغلاق التنبيه",
                     onClick = onDismiss,
                     size = 28.dp,
-                    tint = palette.secondaryText
+                    tint = palette.textSecondary
                 )
             }
         }
@@ -246,21 +247,21 @@ fun GlassShimmer(
                     .fillMaxWidth(0.42f)
                     .height(12.dp)
                     .clip(CircleShape)
-                    .background(palette.primaryText.copy(alpha = 0.14f))
+                    .background(palette.textPrimary.copy(alpha = 0.14f))
             )
             Box(
                 Modifier
                     .fillMaxWidth(0.78f)
                     .height(10.dp)
                     .clip(CircleShape)
-                    .background(palette.primaryText.copy(alpha = 0.10f))
+                    .background(palette.textPrimary.copy(alpha = 0.10f))
             )
             Box(
                 Modifier
                     .fillMaxWidth(0.60f)
                     .height(10.dp)
                     .clip(CircleShape)
-                    .background(palette.primaryText.copy(alpha = 0.08f))
+                    .background(palette.textPrimary.copy(alpha = 0.08f))
             )
         }
     }
@@ -308,13 +309,13 @@ fun LiquidDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(
                         text = title,
-                        color = palette.primaryText,
+                        color = palette.textPrimary,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = text,
-                        color = palette.secondaryText,
+                        color = palette.textSecondary,
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Row(

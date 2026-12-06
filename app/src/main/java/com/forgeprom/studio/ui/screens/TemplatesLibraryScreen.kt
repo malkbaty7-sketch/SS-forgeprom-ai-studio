@@ -109,12 +109,12 @@ fun TemplatesLibraryScreen(
                         contentDescription = "رجوع",
                         onClick = onBack,
                         size = 42.dp,
-                        tint = palette.primaryText
+                        tint = palette.textPrimary
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         LocalizedText(
                             text = "مكتبة القوالب",
-                            color = palette.primaryText,
+                            color = palette.textPrimary,
                             style = MaterialTheme.typography.headlineSmall.copy(
                                 fontSize = 30.sp,
                                 fontWeight = FontWeight.ExtraBold
@@ -122,7 +122,7 @@ fun TemplatesLibraryScreen(
                         )
                         LocalizedText(
                             text = "ابدأ من قالب جاهز وعدّله بضغطة واحدة",
-                            color = palette.secondaryText,
+                            color = palette.textSecondary,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -173,7 +173,7 @@ fun TemplatesLibraryScreen(
                     ) {
                         LocalizedText(
                             text = "يمكنك أيضاً حفظ أفكارك المتكررة كقوالب مخصّصة من شاشة بناء الموجّه.",
-                            color = palette.secondaryText,
+                            color = palette.textSecondary,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -243,7 +243,7 @@ private fun TemplateGlassCard(
     ) {
         LocalizedText(
             text = item.description,
-            color = palette.secondaryText,
+            color = palette.textSecondary,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 4
         )

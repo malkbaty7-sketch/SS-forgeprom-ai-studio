@@ -205,12 +205,12 @@ fun PromptBuilderScreen(
                         contentDescription = "رجوع",
                         onClick = onBack,
                         size = 42.dp,
-                        tint = palette.primaryText
+                        tint = palette.textPrimary
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         LocalizedText(
                             text = "ابنِ موجّهك بدقة",
-                            color = palette.primaryText,
+                            color = palette.textPrimary,
                             style = MaterialTheme.typography.headlineSmall.copy(
                                 fontSize = 28.sp,
                                 fontWeight = FontWeight.ExtraBold
@@ -218,7 +218,7 @@ fun PromptBuilderScreen(
                         )
                         LocalizedText(
                             text = "من فكرة حرة إلى موجه تنفيذي واضح",
-                            color = palette.secondaryText,
+                            color = palette.textSecondary,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -277,7 +277,7 @@ fun PromptBuilderScreen(
                 ) {
                     LocalizedText(
                         text = "نوع الطلب",
-                        color = palette.secondaryText,
+                        color = palette.textSecondary,
                         style = MaterialTheme.typography.labelMedium
                     )
                     FlowRow(
@@ -296,7 +296,7 @@ fun PromptBuilderScreen(
                     Spacer(Modifier.height(4.dp))
                     LocalizedText(
                         text = "التقنية المستهدفة",
-                        color = palette.secondaryText,
+                        color = palette.textSecondary,
                         style = MaterialTheme.typography.labelMedium
                     )
                     FlowRow(
@@ -347,13 +347,13 @@ fun PromptBuilderScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     LocalizedText(
                                         text = option.title,
-                                        color = palette.primaryText,
+                                        color = palette.textPrimary,
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     LocalizedText(
                                         text = option.subtitle,
-                                        color = palette.secondaryText,
+                                        color = palette.textSecondary,
                                         style = MaterialTheme.typography.labelSmall
                                     )
                                 }
@@ -371,7 +371,7 @@ fun PromptBuilderScreen(
                     Spacer(Modifier.height(10.dp))
                     LocalizedText(
                         text = "النموذج المحدد",
-                        color = palette.secondaryText,
+                        color = palette.textSecondary,
                         style = MaterialTheme.typography.labelMedium
                     )
                     FlowRow(
@@ -454,7 +454,7 @@ fun PromptBuilderScreen(
                 )
                 LocalizedText(
                     text = "لن يُرسل محتوى إلى أي مزوّد سحابي دون موافقة صريحة من الإعدادات.",
-                    color = palette.secondaryText,
+                    color = palette.textSecondary,
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(top = 8.dp)
                 )
@@ -465,17 +465,17 @@ fun PromptBuilderScreen(
 
 @Composable
 private fun BuilderSectionTitle(title: String, subtitle: String) {
-    val palette = LocalLiquidPalette.current
+    val palette = LiquidGlassTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         LocalizedText(
             text = title,
-            color = palette.primaryText,
+            color = palette.textPrimary,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
         LocalizedText(
             text = subtitle,
-            color = palette.secondaryText,
+            color = palette.textSecondary,
             style = MaterialTheme.typography.labelSmall
         )
     }
