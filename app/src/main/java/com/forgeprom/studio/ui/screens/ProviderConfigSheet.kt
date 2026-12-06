@@ -212,7 +212,7 @@ fun ProviderConfigSheet(
                     Icon(
                         imageVector = Icons.Outlined.Lock,
                         contentDescription = null,
-                        tint = palette.textSecondary
+                        tint = palette.secondaryText
                     )
                 },
                 singleLine = true,

@@ -355,7 +355,3 @@ fun LiquidDialog(
         }
     }
 }
-
-@Composable
-private fun <T> kotlinx.coroutines.flow.StateFlow<T>.collectAsStateSafely() =
-    androidx.compose.runtime.collectAsState(value)
