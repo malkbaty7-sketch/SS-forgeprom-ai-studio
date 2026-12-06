@@ -16,7 +16,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.forgeprom.studio.core.settings.AppSettings
 import com.forgeprom.studio.core.settings.LanguageStore
 import com.forgeprom.studio.ui.screens.AuthRoot
-import com.forgeprom.studio.ui.theme.ForgepromTheme
+import com.forgeprom.studio.ui.theme.ForgePromLiquidTheme
+import com.forgeprom.studio.ui.theme.GlassStyle
+import com.forgeprom.studio.ui.theme.toAppThemeMode
+import com.forgeprom.studio.ui.theme.toThemeMode
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -43,10 +46,16 @@ class MainActivity : ComponentActivity() {
                 initial = AppSettings()
             )
             val themeScope = rememberCoroutineScope()
-            ForgepromTheme(
-                themeMode = settings.themeMode,
+            ForgePromLiquidTheme(
+                themeMode = settings.themeMode.toAppThemeMode(),
+                glassStyle = if (settings.simpleOpaqueGlass) {
+                    GlassStyle.SIMPLE_OPAQUE
+                } else {
+                    GlassStyle.LIQUID_GLASS
+                },
+                reduceTransparency = settings.reduceTransparency,
                 onThemeModeChange = { next ->
-                    themeScope.launch { container.settings.setThemeMode(next) }
+                    themeScope.launch { container.settings.setThemeMode(next.toThemeMode()) }
                 }
             ) {
                 // الاتجاه يتبع لغة الواجهة: RTL للعربية وLTR لغيرها.

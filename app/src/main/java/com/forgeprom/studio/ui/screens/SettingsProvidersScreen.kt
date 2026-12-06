@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,12 +18,17 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -31,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
@@ -38,31 +45,37 @@ import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Save
-import androidx.compose.material.icons.outlined.SettingsBrightness
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,13 +88,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -90,6 +105,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.forgeprom.studio.R
 import com.forgeprom.studio.core.AppContainer
 import com.forgeprom.studio.core.ai.ConnectionHealth
@@ -106,7 +122,6 @@ import com.forgeprom.studio.core.registry.FeatureRegistry
 import com.forgeprom.studio.core.settings.AppSettings
 import com.forgeprom.studio.core.settings.LanguageStore
 import com.forgeprom.studio.core.settings.PromptLanguage
-import com.forgeprom.studio.core.settings.ThemeMode
 import com.forgeprom.studio.domain.EndpointPolicy
 import com.forgeprom.studio.ui.components.GlassElevation
 import com.forgeprom.studio.ui.components.GlassNoticeTone
@@ -125,13 +140,19 @@ import com.forgeprom.studio.ui.components.LiquidGlassSegmentedControl
 import com.forgeprom.studio.ui.components.LiquidGlassStatusPill
 import com.forgeprom.studio.ui.components.LiquidGlassSurface
 import com.forgeprom.studio.ui.components.PhaseNote
+import com.forgeprom.studio.ui.components.liquidGlass
 import com.forgeprom.studio.ui.components.liquidGlassSwitchColors
 import com.forgeprom.studio.ui.components.liquidGlassTextFieldColors
 import com.forgeprom.studio.ui.i18n.Text as LocalizedText
-import com.forgeprom.studio.ui.theme.DarkLiquidGlassColors
-import com.forgeprom.studio.ui.theme.LightLiquidGlassColors
+import com.forgeprom.studio.ui.theme.AppThemeMode
+import com.forgeprom.studio.ui.theme.GlassStyle
 import com.forgeprom.studio.ui.theme.LiquidGlassColors
 import com.forgeprom.studio.ui.theme.LiquidGlassTheme
+import com.forgeprom.studio.ui.theme.LiquidMeshBackground
+import com.forgeprom.studio.ui.theme.LocalLiquidHazeState
+import com.forgeprom.studio.ui.theme.LocalLiquidPalette
+import com.forgeprom.studio.ui.theme.toAppThemeMode
+import com.forgeprom.studio.ui.theme.toThemeMode
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -141,6 +162,71 @@ import java.util.Locale
 enum class SettingsProvidersTab {
     SETTINGS,
     PROVIDERS
+}
+
+/**
+ * واجهة الإعدادات ومركز المزوّدين المستقلة بتصميم Liquid Glass المرجعي:
+ * - بطاقة **المظهر والإحساس** (3 معاينات: تلقائي، فاتح، داكن + نمط الزجاج السائل/بسيط + تقليل الشفافية).
+ * - بطاقة **مركز مزودي الذكاء الاصطناعي والنسخ الاحتياطي** (Gemini، OpenAI & Anthropic، Ollama، Room Backup).
+ */
+@Composable
+fun SettingsProvidersScreen(
+    themeMode: AppThemeMode,
+    glassStyle: GlassStyle,
+    reduceTransparency: Boolean,
+    onThemeModeChange: (AppThemeMode) -> Unit,
+    onGlassStyleChange: (GlassStyle) -> Unit,
+    onReduceTransparencyChange: (Boolean) -> Unit,
+    onOpenProviderConfig: (String) -> Unit,
+    onBackupClick: () -> Unit
+) {
+    val palette = LocalLiquidPalette.current
+
+    LiquidMeshBackground {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item(key = "standalone-settings-title") {
+                LocalizedText(
+                    text = "الإعدادات",
+                    color = palette.primaryText,
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontSize = 34.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    ),
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp)
+                        .semantics { heading() }
+                )
+            }
+
+            item(key = "standalone-appearance-card") {
+                AppearanceAndFeelGlassCard(
+                    themeMode = themeMode,
+                    glassStyle = glassStyle,
+                    reduceTransparency = reduceTransparency,
+                    onThemeModeChange = onThemeModeChange,
+                    onGlassStyleChange = onGlassStyleChange,
+                    onReduceTransparencyChange = onReduceTransparencyChange
+                )
+            }
+
+            item(key = "standalone-providers-card") {
+                ProviderQuickHubGlassCard(
+                    geminiSubtitle = "مفعّل · تحليل الصور وتوليد الموجهات",
+                    openAiAnthropicSubtitle = "إدارة مفاتيح GPT و Claude",
+                    ollamaSubtitle = "ربط النماذج المحلية عبر الشبكة",
+                    onOpenProviderConfig = onOpenProviderConfig,
+                    onBackupClick = onBackupClick
+                )
+            }
+        }
+    }
 }
 
 /** تنسيق الحد اليومي للتوكنات بشكل مقروء ومختصر. */
@@ -365,42 +451,64 @@ private fun SettingsGlassPane(
             GatewayUsage(container, settings.cloudConsent)
         }
 
-        // بطاقة المظهر مع معاينة مصغّرة للوضعين الفاتح والداكن
-        LiquidBentoCard(
-            title = "المظهر",
-            subtitle = "Liquid Glass · يتكيّف مع سطوع النظام أو اختيارك",
-            icon = Icons.Outlined.Palette,
-            accentTint = colors.accentPrimary
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ThemeSwatchPreview(
-                    label = "فاتح",
-                    palette = LightLiquidGlassColors,
-                    selected = settings.themeMode == ThemeMode.LIGHT,
-                    onClick = { scope.launch { container.settings.setThemeMode(ThemeMode.LIGHT) } },
-                    modifier = Modifier.weight(1f)
-                )
-                ThemeSwatchPreview(
-                    label = "داكن",
-                    palette = DarkLiquidGlassColors,
-                    selected = settings.themeMode == ThemeMode.DARK,
-                    onClick = { scope.launch { container.settings.setThemeMode(ThemeMode.DARK) } },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            LiquidGlassSegmentedControl(
-                segments = listOf(
-                    LiquidGlassSegment(ThemeMode.SYSTEM, "تلقائي", Icons.Outlined.SettingsBrightness),
-                    LiquidGlassSegment(ThemeMode.LIGHT, "فاتح", Icons.Outlined.LightMode),
-                    LiquidGlassSegment(ThemeMode.DARK, "داكن", Icons.Outlined.DarkMode)
-                ),
-                selected = settings.themeMode,
-                onSelect = { mode -> scope.launch { container.settings.setThemeMode(mode) } }
-            )
+        // بطاقة المظهر والإحساس المرجعية (3 معاينات + راديو نمط الزجاج + مفتاح تقليل الشفافية)
+        val hubSnapshot by container.providerConnections.state.collectAsState()
+        val geminiConfigured = remember(hubSnapshot.connections) {
+            container.apiKeys.geminiKey().isNotBlank() ||
+                hubSnapshot.connections.any { it.enabled && it.protocol == ProviderProtocol.GEMINI }
         }
+        val openAiOrAnthropicCount = remember(hubSnapshot.connections) {
+            hubSnapshot.connections.count {
+                it.enabled &&
+                    (it.protocol == ProviderProtocol.OPENAI_COMPAT || it.protocol == ProviderProtocol.ANTHROPIC) &&
+                    !it.presetId.equals("ollama", ignoreCase = true)
+            }
+        }
+        val ollamaConnected = remember(hubSnapshot.connections) {
+            hubSnapshot.connections.any { it.enabled && it.presetId.equals("ollama", ignoreCase = true) }
+        }
+
+        AppearanceAndFeelGlassCard(
+            themeMode = settings.themeMode.toAppThemeMode(),
+            glassStyle = if (settings.simpleOpaqueGlass) GlassStyle.SIMPLE_OPAQUE else GlassStyle.LIQUID_GLASS,
+            reduceTransparency = settings.reduceTransparency,
+            onThemeModeChange = { next ->
+                scope.launch { container.settings.setThemeMode(next.toThemeMode()) }
+            },
+            onGlassStyleChange = { style ->
+                scope.launch {
+                    container.settings.setSimpleOpaqueGlass(style == GlassStyle.SIMPLE_OPAQUE)
+                }
+            },
+            onReduceTransparencyChange = { enabled ->
+                scope.launch { container.settings.setReduceTransparency(enabled) }
+            }
+        )
+
+        // بطاقة الوصول السريع لمركز مزوّدي الذكاء الاصطناعي والنسخ الاحتياطي
+        ProviderQuickHubGlassCard(
+            geminiSubtitle = if (geminiConfigured) {
+                "مفعّل · تحليل الصور وتوليد الموجهات"
+            } else {
+                "غير مربوط · أضف مفتاح Gemini لتحليل الصور"
+            },
+            openAiAnthropicSubtitle = if (
+                openAiOrAnthropicCount > 0 ||
+                container.apiKeys.openAiKey().isNotBlank() ||
+                container.apiKeys.anthropicKey().isNotBlank()
+            ) {
+                "مفاتيح محفوظة مشفّرة · إدارة GPT و Claude"
+            } else {
+                "إدارة مفاتيح GPT و Claude"
+            },
+            ollamaSubtitle = if (ollamaConnected) {
+                "متصل · نماذج محلية عبر الشبكة"
+            } else {
+                "ربط النماذج المحلية عبر الشبكة"
+            },
+            onOpenProviderConfig = { onOpenProvidersTab() },
+            onBackupClick = onBackup
+        )
 
         // لغة الواجهة
         GlassLanguageSection()
@@ -734,66 +842,303 @@ private fun SettingsGlassPane(
 }
 
 @Composable
-private fun ThemeSwatchPreview(
+private fun AppearanceAndFeelGlassCard(
+    themeMode: AppThemeMode,
+    glassStyle: GlassStyle,
+    reduceTransparency: Boolean,
+    onThemeModeChange: (AppThemeMode) -> Unit,
+    onGlassStyleChange: (GlassStyle) -> Unit,
+    onReduceTransparencyChange: (Boolean) -> Unit
+) {
+    val palette = LocalLiquidPalette.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .liquidGlass(shape = RoundedCornerShape(28.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        LocalizedText(
+            text = "المظهر والإحساس",
+            color = palette.secondaryText,
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp)
+        )
+
+        // 3 معاينات للسمة: تلقائي، فاتح، داكن
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ThemePreviewCard(
+                label = "تلقائي",
+                selected = themeMode == AppThemeMode.AUTO,
+                previewColor = Color(0xFF3E346E),
+                onClick = { onThemeModeChange(AppThemeMode.AUTO) },
+                modifier = Modifier.weight(1f)
+            )
+            ThemePreviewCard(
+                label = "فاتح",
+                selected = themeMode == AppThemeMode.LIGHT,
+                previewColor = Color(0xFFE9E6F7),
+                onClick = { onThemeModeChange(AppThemeMode.LIGHT) },
+                modifier = Modifier.weight(1f)
+            )
+            ThemePreviewCard(
+                label = "داكن",
+                selected = themeMode == AppThemeMode.DARK,
+                previewColor = Color(0xFF17132B),
+                onClick = { onThemeModeChange(AppThemeMode.DARK) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        HorizontalDivider(color = palette.glassBorderBottom)
+
+        // اختيار مظهر التطبيق: الزجاج السائل / بسيط
+        GlassStyleRadioRow(
+            title = "الزجاج السائل",
+            subtitle = "الافتراضي · أسطح شبه شفافة",
+            selected = glassStyle == GlassStyle.LIQUID_GLASS,
+            onClick = { onGlassStyleChange(GlassStyle.LIQUID_GLASS) }
+        )
+        GlassStyleRadioRow(
+            title = "بسيط",
+            subtitle = "أسطح معتمة لتوفير البطارية",
+            selected = glassStyle == GlassStyle.SIMPLE_OPAQUE,
+            onClick = { onGlassStyleChange(GlassStyle.SIMPLE_OPAQUE) }
+        )
+
+        HorizontalDivider(color = palette.glassBorderBottom)
+
+        // مفتاح تقليل الشفافية
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SettingsIconBadge(Icons.Rounded.Contrast, Color(0xFF3B82F6))
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                LocalizedText(
+                    text = "تقليل الشفافية",
+                    color = palette.primaryText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                LocalizedText(
+                    text = "يصبح الزجاج والأشرطة العائمة معتمة لوضوح أعلى",
+                    color = palette.secondaryText,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp)
+                )
+            }
+            Switch(
+                checked = reduceTransparency,
+                colors = liquidGlassSwitchColors(),
+                modifier = Modifier.semantics { contentDescription = "تقليل الشفافية" },
+                onCheckedChange = onReduceTransparencyChange
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProviderQuickHubGlassCard(
+    geminiSubtitle: String,
+    openAiAnthropicSubtitle: String,
+    ollamaSubtitle: String,
+    onOpenProviderConfig: (String) -> Unit,
+    onBackupClick: () -> Unit
+) {
+    val palette = LocalLiquidPalette.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .liquidGlass(shape = RoundedCornerShape(28.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        LocalizedText(
+            text = "مركز مزودي الذكاء الاصطناعي",
+            color = palette.secondaryText,
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp)
+        )
+
+        SettingsNavigationRow(
+            title = "Google Gemini API",
+            subtitle = geminiSubtitle,
+            icon = Icons.Rounded.AutoAwesome,
+            badgeColor = Color(0xFF4F6EF7),
+            onClick = { onOpenProviderConfig("Gemini") }
+        )
+        SettingsNavigationRow(
+            title = "OpenAI & Anthropic",
+            subtitle = openAiAnthropicSubtitle,
+            icon = Icons.Rounded.Key,
+            badgeColor = Color(0xFF14B8A6),
+            onClick = { onOpenProviderConfig("OpenAI_Anthropic") }
+        )
+        SettingsNavigationRow(
+            title = "Ollama (محلي)",
+            subtitle = ollamaSubtitle,
+            icon = Icons.Rounded.Dns,
+            badgeColor = Color(0xFFF59E0B),
+            onClick = { onOpenProviderConfig("Ollama") }
+        )
+        HorizontalDivider(color = palette.glassBorderBottom)
+        SettingsNavigationRow(
+            title = "النسخ الاحتياطي والاستعادة",
+            subtitle = "تصدير قاعدة بيانات المشاريع (Room)",
+            icon = Icons.Rounded.CloudSync,
+            badgeColor = Color(0xFF22C55E),
+            onClick = onBackupClick
+        )
+    }
+}
+
+@Composable
+private fun ThemePreviewCard(
     label: String,
-    palette: LiquidGlassColors,
     selected: Boolean,
+    previewColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val activeColors = LiquidGlassTheme.colors
-    LiquidGlassSurface(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        elevation = if (selected) GlassElevation.Elevated else GlassElevation.UltraThin,
-        highlighted = selected,
-        onClick = onClick,
-        contentPadding = PaddingValues(8.dp)
+    val palette = LocalLiquidPalette.current
+    Column(
+        modifier = modifier
+            .semantics { this.selected = selected }
+            .clickable(role = Role.RadioButton, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(palette.canvasBase)
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(palette.meshPrimary, palette.meshSecondary, palette.meshTertiary)
-                        )
-                    )
-                    .border(0.75.dp, palette.specularTop, RoundedCornerShape(12.dp))
-                    .padding(6.dp)
-            ) {
-                Box(
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(92.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(previewColor)
+                .border(
+                    width = if (selected) 2.5.dp else 1.dp,
+                    color = if (selected) palette.actionBlue else palette.glassBorderBottom,
+                    shape = RoundedCornerShape(18.dp)
+                )
+                .padding(8.dp)
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = palette.actionBlue,
                     modifier = Modifier
-                        .fillMaxWidth(0.72f)
-                        .height(16.dp)
+                        .size(20.dp)
                         .align(Alignment.BottomStart)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(palette.glassElevated)
-                        .border(0.6.dp, palette.specularTop, RoundedCornerShape(6.dp))
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                LocalizedText(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (selected) activeColors.accentPrimary else activeColors.textSecondary
-                )
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(if (selected) activeColors.accentPrimary else activeColors.divider)
                 )
             }
         }
+        Spacer(Modifier.height(6.dp))
+        LocalizedText(
+            text = label,
+            color = if (selected) palette.primaryText else palette.secondaryText,
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+        )
+    }
+}
+
+@Composable
+private fun GlassStyleRadioRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val palette = LocalLiquidPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            colors = RadioButtonDefaults.colors(
+                selectedColor = palette.actionBlue,
+                unselectedColor = palette.secondaryText
+            )
+        )
+        Spacer(Modifier.width(8.dp))
+        Column {
+            LocalizedText(
+                text = title,
+                color = palette.primaryText,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                fontWeight = FontWeight.SemiBold
+            )
+            LocalizedText(
+                text = subtitle,
+                color = palette.secondaryText,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsNavigationRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    badgeColor: Color,
+    onClick: () -> Unit
+) {
+    val palette = LocalLiquidPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SettingsIconBadge(icon, badgeColor)
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            LocalizedText(
+                text = title,
+                color = palette.primaryText,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                fontWeight = FontWeight.SemiBold
+            )
+            LocalizedText(
+                text = subtitle,
+                color = palette.secondaryText,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp)
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = palette.secondaryText
+        )
+    }
+}
+
+@Composable
+private fun SettingsIconBadge(icon: ImageVector, color: Color) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(color),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 
@@ -1377,11 +1722,12 @@ private fun ProviderGlassConnectionCard(
                 }
             }
 
-            // مؤشر الميزانية اليومية للتوكنات
+            // مؤشر الميزانية اليومية للتوكنات (داخل بطاقة مموّهة مسبقاً فلا نضاعف كلفة GPU)
             LiquidGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 elevation = GlassElevation.UltraThin,
+                blurEnabled = false,
                 contentPadding = PaddingValues(10.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1586,12 +1932,13 @@ private fun LiquidProviderEditorDialog(
         feedback = null
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.glassDialog,
-        titleContentColor = colors.textPrimary,
-        textContentColor = colors.textSecondary,
-        title = { LocalizedText(if (initial == null) "إضافة مزوّد" else "تعديل الاتصال") },
+    CompositionLocalProvider(LocalLiquidHazeState provides null) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = colors.glassDialog,
+            titleContentColor = colors.textPrimary,
+            textContentColor = colors.textSecondary,
+            title = { LocalizedText(if (initial == null) "إضافة مزوّد" else "تعديل الاتصال") },
         text = {
             Column(
                 modifier = Modifier
@@ -1849,7 +2196,8 @@ private fun LiquidProviderEditorDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { LocalizedText("إلغاء") }
         }
-    )
+        )
+    }
 }
 
 private tailrec fun Context.findSettingsActivity(): Activity? = when (this) {

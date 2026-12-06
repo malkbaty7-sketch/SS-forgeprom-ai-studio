@@ -35,11 +35,15 @@ object ForgepromStatus {
 @Composable
 fun ForgepromTheme(
     themeMode: ThemeMode,
+    glassStyle: GlassStyle = GlassStyle.LIQUID_GLASS,
+    reduceTransparency: Boolean = false,
     onThemeModeChange: ((ThemeMode) -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     LiquidGlassTheme(
         themeMode = themeMode,
+        glassStyle = glassStyle,
+        reduceTransparency = reduceTransparency,
         onThemeModeChange = onThemeModeChange,
         content = content
     )

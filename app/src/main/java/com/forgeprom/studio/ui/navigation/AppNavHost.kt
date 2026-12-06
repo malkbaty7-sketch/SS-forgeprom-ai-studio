@@ -43,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -85,6 +84,8 @@ import com.forgeprom.studio.ui.state.StoryBooksViewModel
 import com.forgeprom.studio.ui.state.appViewModel
 import com.forgeprom.studio.ui.theme.LiquidGlassTheme
 import com.forgeprom.studio.ui.theme.LiquidMeshBackground
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 
 private val baseNavItems = listOf(
     LiquidGlassNavItem(Destinations.DASHBOARD, "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
@@ -148,8 +149,9 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
     val edgeToEdgeBottomScreen = currentRoute == Destinations.PROJECTS ||
         currentRoute == Destinations.SETTINGS ||
         currentRoute == Destinations.PROVIDERS
+    val hazeState = remember { HazeState() }
 
-    LiquidMeshBackground {
+    LiquidMeshBackground(hazeState = hazeState) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 720.dp && maxHeight >= 500.dp
             val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -238,9 +240,9 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                                         },
                                         label = { Text(tab.label) },
                                         colors = NavigationRailItemDefaults.colors(
-                                            selectedIconColor = if (colors.isDark) Color.White else colors.accentPrimary,
+                                            selectedIconColor = colors.activePillText,
                                             selectedTextColor = colors.textPrimary,
-                                            indicatorColor = colors.glassDockIndicator,
+                                            indicatorColor = colors.activePillBg,
                                             unselectedIconColor = colors.iconMuted,
                                             unselectedTextColor = colors.textSecondary
                                         )
@@ -259,6 +261,7 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
+                                .hazeSource(state = hazeState, zIndex = 1f, key = "app-content")
                                 .then(contentModifier),
                             contentAlignment = Alignment.TopCenter
                         ) {
@@ -317,6 +320,7 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                                         onOpenPromptLibrary = { nav.navigate(Destinations.PROMPT_LIBRARY) },
                                         onOpenStoryBooks = { nav.navigate(Destinations.STORY_BOOKS) },
                                         onOpenProviders = { nav.navigate(Destinations.PROVIDERS) },
+                                        onOpenSettings = { select(Destinations.SETTINGS) },
                                         bottomBarClearance = glassBottomClearance
                                     )
                                 }
@@ -406,6 +410,7 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                         items = navItems,
                         currentRoute = activeDockRoute,
                         onSelect = ::select,
+                        hazeState = hazeState,
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }

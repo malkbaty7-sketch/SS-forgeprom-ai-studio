@@ -3,6 +3,8 @@ package com.forgeprom.studio.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,19 +16,22 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Code
@@ -34,7 +39,6 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Refresh
@@ -42,6 +46,13 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.FolderCopy
+import androidx.compose.material.icons.rounded.ImageSearch
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -61,6 +72,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -72,6 +84,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.forgeprom.studio.R
 import com.forgeprom.studio.core.AppContainer
 import com.forgeprom.studio.core.backup.PromptFile
@@ -80,11 +93,14 @@ import com.forgeprom.studio.core.data.ProjectEntity
 import com.forgeprom.studio.core.util.UriText
 import com.forgeprom.studio.domain.ProjectFilterMode
 import com.forgeprom.studio.domain.ProjectTags
+import com.forgeprom.studio.ui.components.BentoGlassCard
+import com.forgeprom.studio.ui.components.FloatingGlassDock
 import com.forgeprom.studio.ui.components.GlassElevation
 import com.forgeprom.studio.ui.components.GlassNoticeTone
 import com.forgeprom.studio.ui.components.LiquidBentoCard
 import com.forgeprom.studio.ui.components.LiquidBentoMetricTile
 import com.forgeprom.studio.ui.components.LiquidBentoRow
+import com.forgeprom.studio.ui.components.LiquidEmptyState
 import com.forgeprom.studio.ui.components.LiquidGlassActionButton
 import com.forgeprom.studio.ui.components.LiquidGlassCapsule
 import com.forgeprom.studio.ui.components.LiquidGlassIconButton
@@ -97,10 +113,16 @@ import com.forgeprom.studio.ui.components.LiquidGlassSegment
 import com.forgeprom.studio.ui.components.LiquidGlassSegmentedControl
 import com.forgeprom.studio.ui.components.LiquidGlassStatusPill
 import com.forgeprom.studio.ui.components.LiquidGlassSurface
+import com.forgeprom.studio.ui.components.LiquidPillTab
+import com.forgeprom.studio.ui.components.LiquidQuickActionsOverlay
+import com.forgeprom.studio.ui.components.QuickActionItem
+import com.forgeprom.studio.ui.components.liquidGlass
 import com.forgeprom.studio.ui.i18n.Text as LocalizedText
 import com.forgeprom.studio.ui.state.ProjectsViewModel
 import com.forgeprom.studio.ui.theme.LiquidGlassColors
 import com.forgeprom.studio.ui.theme.LiquidGlassTheme
+import com.forgeprom.studio.ui.theme.LiquidMeshBackground
+import com.forgeprom.studio.ui.theme.LocalLiquidPalette
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -128,19 +150,469 @@ fun projectKindMeta(kind: String): ProjectKindMeta = when (kind.lowercase(Locale
 
 private fun projectKindAccent(kind: String, colors: LiquidGlassColors): Color =
     when (kind.lowercase(Locale.ROOT)) {
-        "app" -> colors.accentSecondary
-        "feature" -> colors.accentCyan
-        "edit" -> colors.accentGold
-        "analysis" -> colors.success
-        else -> colors.accentPrimary
+        "app" -> colors.bentoBlue.copy(alpha = 1f)
+        "feature" -> colors.bentoEmerald.copy(alpha = 1f)
+        "edit" -> colors.bentoGold.copy(alpha = 1f)
+        "analysis" -> colors.actionBlue
+        else -> colors.bentoPurple.copy(alpha = 1f)
     }
+
+/** نموذج ملخّص خفيف للمشروع لواجهة [ProjectsHomeScreen] المستقلة والمعاينات. */
+@Immutable
+data class ProjectSummaryUi(
+    val id: String,
+    val title: String,
+    val preview: String,
+    val category: String,
+    val dateLabel: String
+)
+
+/** يحوّل سجل Room [ProjectEntity] إلى [ProjectSummaryUi] جاهز للعرض. */
+fun ProjectEntity.toSummaryUi(dateLabel: String): ProjectSummaryUi = ProjectSummaryUi(
+    id = id.toString(),
+    title = name,
+    preview = description.ifBlank { "مشروع موجّهات محفوظ محلياً داخل Forgeprom." },
+    category = projectKindMeta(kind).labelAr,
+    dateLabel = dateLabel
+)
+
+/**
+ * واجهة المشاريع المستقلة بتصميم Bento Liquid Glass (البدء السريع، تحليل الصور، القوالب، أحدث مشروع)
+ * مع تصفية فعلية بكبسولات [LiquidPillTab] وقائمة [LiquidQuickActionsOverlay] و[FloatingGlassDock].
+ */
+@Composable
+fun ProjectsHomeScreen(
+    projects: List<ProjectSummaryUi>,
+    onOpenProject: (String) -> Unit,
+    onCreateNewProject: () -> Unit,
+    onOpenImageAnalysis: () -> Unit,
+    onOpenPromptGenerator: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val palette = LocalLiquidPalette.current
+    val categories = listOf("الكل", "الموجهات", "تحليل الصور", "قوالب Compose", "المفضلة")
+    var selectedCategory by remember { mutableStateOf("الكل") }
+    var isActionMenuOpen by remember { mutableStateOf(false) }
+
+    val filteredProjects = remember(projects, selectedCategory) {
+        if (selectedCategory == "الكل") {
+            projects
+        } else {
+            projects.filter { it.category == selectedCategory }
+        }
+    }
+
+    val quickActions = remember(
+        onCreateNewProject,
+        onOpenImageAnalysis,
+        onOpenPromptGenerator,
+        onOpenSettings
+    ) {
+        listOf(
+            QuickActionItem("مشروع موجه جديد", Icons.Rounded.EditNote, Color(0xFF2B84EA), onCreateNewProject),
+            QuickActionItem("تحليل لقطة شاشة UI", Icons.Rounded.ImageSearch, Color(0xFF14B8A6), onOpenImageAnalysis),
+            QuickActionItem("توليد هيكل Compose", Icons.Rounded.Code, Color(0xFF7C3AED), onOpenPromptGenerator),
+            QuickActionItem("إدارة مزودي API", Icons.Rounded.Key, Color(0xFFF59E0B), onOpenSettings)
+        )
+    }
+
+    LiquidMeshBackground {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(bottom = 110.dp)
+        ) {
+            // الشريط العلوي (شعار التطبيق + زر الإعدادات الزجاجي)
+            item(key = "standalone-topbar") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LocalizedText(
+                        text = "ForgeProm",
+                        color = palette.primaryText,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .liquidGlass(shape = CircleShape)
+                            .clickable(onClick = onOpenSettings),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Apps,
+                            contentDescription = "القائمة والإعدادات",
+                            tint = palette.primaryText,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+
+            // العنوان الرئيسي الكبير
+            item(key = "standalone-title") {
+                LocalizedText(
+                    text = "مشاريعك",
+                    color = palette.primaryText,
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    ),
+                    modifier = Modifier
+                        .padding(horizontal = 20.dp, vertical = 6.dp)
+                        .semantics { heading() }
+                )
+            }
+
+            // كبسولات التصفية الأفقية
+            item(key = "standalone-categories") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(categories, key = { it }) { category ->
+                        LiquidPillTab(
+                            title = category,
+                            selected = selectedCategory == category,
+                            onClick = { selectedCategory = category }
+                        )
+                    }
+                }
+            }
+
+            // شبكة البينتو الملوّنة (البدء السريع + تحليل الصور + القوالب + أحدث مشروع)
+            item(key = "standalone-bento-hero") {
+                val latest = filteredProjects.firstOrNull()
+                ProjectsBentoHeroGrid(
+                    latestTitle = latest?.title,
+                    latestPreview = latest?.preview,
+                    latestDateLabel = latest?.dateLabel,
+                    hasApiKey = false,
+                    hasImageAnalysis = false,
+                    hasGlassCustomized = false,
+                    templatesCount = null,
+                    onQuickStartClick = onOpenSettings,
+                    onImageAnalysisClick = onOpenImageAnalysis,
+                    onTemplatesClick = onOpenPromptGenerator,
+                    onLatestClick = { latest?.let { onOpenProject(it.id) } ?: onCreateNewProject() },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
+
+            // بقية المشاريع المحفوظة
+            if (filteredProjects.isEmpty()) {
+                item(key = "standalone-empty") {
+                    Spacer(Modifier.height(24.dp))
+                    LiquidEmptyState(
+                        title = if (selectedCategory == "الكل") {
+                            "لا توجد مشاريع محفوظة بعد"
+                        } else {
+                            "لا توجد مشاريع ضمن «$selectedCategory»"
+                        },
+                        subtitle = if (selectedCategory == "الكل") {
+                            "ارفع لقطة شاشة أو أنشئ موجهك الأول وسيتم حفظه هنا تلقائياً."
+                        } else {
+                            "اختر تصنيفاً آخر أو أنشئ مشروعاً جديداً للبدء فوراً."
+                        },
+                        ctaText = "إنشاء مشروع جديد",
+                        onCtaClick = onCreateNewProject
+                    )
+                }
+            } else {
+                items(filteredProjects.drop(1), key = { it.id }) { project ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                            .liquidGlass(shape = RoundedCornerShape(24.dp))
+                            .clickable { onOpenProject(project.id) }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            LocalizedText(
+                                text = project.title,
+                                color = palette.primaryText,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            LocalizedText(
+                                text = project.preview,
+                                color = palette.secondaryText,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        MiniTagPill(label = project.category, onColoredCard = false)
+                    }
+                }
+            }
+        }
+
+        // قائمة الإجراءات المنبثقة فوق الشاشة
+        LiquidQuickActionsOverlay(
+            visible = isActionMenuOpen,
+            actions = quickActions,
+            onDismiss = { isActionMenuOpen = false }
+        )
+
+        // الشريط العائم السفلي
+        FloatingGlassDock(
+            isMenuExpanded = isActionMenuOpen,
+            onPrimaryActionClick = { isActionMenuOpen = !isActionMenuOpen },
+            onSecondaryActionClick = onOpenImageAnalysis,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+    }
+}
+
+/**
+ * شبكة البطاقات الأربع الرئيسية للبينتو (الزمردية، الزرقاء، الذهبية، البنفسجية)
+ * مشتركة بين الشاشة المستقلة والشاشة المرتبطة بقاعدة بيانات Room.
+ */
+@Composable
+private fun ProjectsBentoHeroGrid(
+    latestTitle: String?,
+    latestPreview: String?,
+    latestDateLabel: String?,
+    hasApiKey: Boolean,
+    hasImageAnalysis: Boolean,
+    hasGlassCustomized: Boolean,
+    templatesCount: Int?,
+    onQuickStartClick: () -> Unit,
+    onImageAnalysisClick: () -> Unit,
+    onTemplatesClick: () -> Unit,
+    onLatestClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLiquidPalette.current
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // الصف الأول: البدء السريع (زمردي) + تحليل الصور (أزرق)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            BentoGlassCard(
+                tintColor = palette.bentoEmerald,
+                onClick = onQuickStartClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(225.dp)
+            ) {
+                LocalizedText(
+                    text = "البدء السريع",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+                Spacer(Modifier.height(12.dp))
+                BentoChecklistPill("ربط مفتاح Gemini", checked = hasApiKey)
+                Spacer(Modifier.height(8.dp))
+                BentoChecklistPill("تحليل أول واجهة", checked = hasImageAnalysis)
+                Spacer(Modifier.height(8.dp))
+                BentoChecklistPill("تخصيص الزجاج", checked = hasGlassCustomized)
+            }
+
+            BentoGlassCard(
+                tintColor = palette.bentoBlue,
+                onClick = onImageAnalysisClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(225.dp)
+            ) {
+                LocalizedText(
+                    text = "تحليل الصور",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+                Spacer(Modifier.height(4.dp))
+                LocalizedText(
+                    text = "استخراج الألوان والكود",
+                    color = Color.White.copy(alpha = 0.85f),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp)
+                )
+                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MiniTagPill("UI")
+                    MiniTagPill("Compose")
+                }
+            }
+        }
+
+        // الصف الثاني: القوالب (ذهبي) + أحدث مشروع محفوظ (بنفسجي)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            BentoGlassCard(
+                tintColor = palette.bentoGold,
+                onClick = onTemplatesClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(170.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.FolderCopy,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(36.dp)
+                    )
+                    if (templatesCount != null && templatesCount > 0) {
+                        MiniTagPill(templatesCount.toString())
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                LocalizedText(
+                    text = "القوالب",
+                    color = Color.White,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                )
+            }
+
+            BentoGlassCard(
+                tintColor = palette.bentoPurple,
+                onClick = onLatestClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(170.dp)
+            ) {
+                LocalizedText(
+                    text = latestTitle ?: "موجه جديد",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        textDirection = TextDirection.Content
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(6.dp))
+                LocalizedText(
+                    text = latestPreview?.ifBlank { null }
+                        ?: "ابدأ هندسة أول موجه ذكي لتطبيقك الآن.",
+                    color = Color.White.copy(alpha = 0.86f),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 13.sp,
+                        textDirection = TextDirection.Content
+                    ),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.weight(1f))
+                LocalizedText(
+                    text = latestDateLabel ?: "اليوم",
+                    color = Color.White.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BentoChecklistPill(text: String, checked: Boolean = false) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = if (checked) 0.24f else 0.14f))
+            .border(0.8.dp, Color.White.copy(alpha = if (checked) 0.55f else 0.28f), CircleShape)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .clip(CircleShape)
+                .background(if (checked) Color.White else Color.Transparent)
+                .border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (checked) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = Color(0xFF187E71),
+                    modifier = Modifier.size(12.dp)
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        LocalizedText(
+            text = text,
+            color = Color.White,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun MiniTagPill(label: String, onColoredCard: Boolean = true) {
+    val palette = LocalLiquidPalette.current
+    val bg = if (onColoredCard) {
+        Color.White.copy(alpha = 0.22f)
+    } else if (palette.isDark) {
+        Color.White.copy(alpha = 0.18f)
+    } else {
+        palette.inactivePillBg
+    }
+    val fg = if (onColoredCard || palette.isDark) Color.White else palette.primaryText
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(bg)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        LocalizedText(
+            text = label,
+            color = fg,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            ),
+            maxLines = 1
+        )
+    }
+}
 
 /**
  * الشاشة الرئيسية للمشاريع بتصميم Liquid Glass Bento Grid.
  *
  * تحافظ على كافة تدفقات [ProjectsViewModel] (إنشاء، تعديل، تثبيت، أرشفة، حذف،
- * بحث عربي مطبّع، تصفية بالوسوم، واستيراد ملفات `.forgeprom`) مع طبقة عرض
- * زجاجية وشبكة بينتو متجاوبة للهواتف والأجهزة اللوحية.
+ * بحث عربي مطبّع، تصفية بالوسوم، واستيراد ملفات `.forgeprom`) مع شبكة البينتو
+ * الزجاجية الملوّنة وقائمة الإجراءات السريعة المتجاوبة للهواتف والأجهزة اللوحية.
  */
 @Composable
 fun ProjectsHomeScreen(
@@ -152,6 +624,7 @@ fun ProjectsHomeScreen(
     onOpenPromptLibrary: (() -> Unit)? = null,
     onOpenStoryBooks: (() -> Unit)? = null,
     onOpenProviders: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null,
     bottomBarClearance: Dp = 104.dp
 ) {
     val colors = LiquidGlassTheme.colors
@@ -171,6 +644,7 @@ fun ProjectsHomeScreen(
     }
 
     var showForm by remember { mutableStateOf(false) }
+    var isActionMenuOpen by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ProjectEntity?>(null) }
     var deleting by remember { mutableStateOf<ProjectEntity?>(null) }
     var formSaving by remember { mutableStateOf(false) }
@@ -186,6 +660,13 @@ fun ProjectsHomeScreen(
     val archivedTotal = remember(allProjects) { allProjects.count { it.isArchived } }
     val availableTags = remember(allProjects) { ProjectTags.all(allProjects.map { it.tags }) }
     val enabledProviders = remember(hubState.connections) { hubState.connections.count { it.enabled } }
+    val hasGeminiOrProvider = remember(hubState.connections) {
+        container.apiKeys.geminiKey().isNotBlank() || hubState.connections.any { it.enabled }
+    }
+    val hasAnalysisProject = remember(allProjects) {
+        allProjects.any { it.kind.equals("analysis", ignoreCase = true) }
+    }
+    val hasGlassCustomized = LiquidGlassTheme.state.isOpaqueMode || LiquidGlassTheme.isDark
 
     LaunchedEffect(notice) {
         val current = notice ?: return@LaunchedEffect
@@ -278,23 +759,20 @@ fun ProjectsHomeScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 1) ترويسة مساحة المشاريع
+            // 1) ترويسة مساحة المشاريع الكبيرة + زر القائمة السريعة الزجاجي
             item(key = "header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    LiquidGlassIconOrb(
-                        icon = Icons.Filled.Folder,
-                        size = 44.dp,
-                        tint = colors.accentPrimary
-                    )
                     Column(modifier = Modifier.weight(1f)) {
                         LocalizedText(
-                            text = "المشاريع",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
+                            text = "مشاريعك",
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            ),
                             color = colors.textPrimary,
                             modifier = Modifier.semantics { heading() }
                         )
@@ -310,6 +788,14 @@ fun ProjectsHomeScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                    LiquidGlassIconButton(
+                        icon = Icons.Rounded.Apps,
+                        contentDescription = "إجراءات سريعة",
+                        onClick = { isActionMenuOpen = !isActionMenuOpen },
+                        enabled = !busy,
+                        size = 42.dp,
+                        tint = colors.textPrimary
+                    )
                     LiquidGlassIconButton(
                         icon = Icons.Outlined.UploadFile,
                         contentDescription = "استيراد موجّه (.forgeprom)",
@@ -372,29 +858,23 @@ fun ProjectsHomeScreen(
                 }
             }
 
-            // 4) شبكة البينتو التلخيصية (تُخفى مؤقتاً أثناء البحث أو التصفية لسرعة الوصول للنتائج)
+            // 4) شبكة البينتو الملوّنة الرئيسية (البدء السريع، تحليل الصور، القوالب، أحدث مشروع)
             if (!filter.isActive) {
                 val spotlight = allProjects.firstOrNull { !it.isArchived }
-                item(key = "bento-spotlight") {
-                    if (spotlight != null) {
-                        FeaturedProjectBentoCard(
-                            project = spotlight,
-                            dateLabel = shortDateFmt.format(Date(spotlight.updatedAt)),
-                            enabled = !busy,
-                            onOpen = { onOpen(spotlight.id) },
-                            onEdit = { openForm(spotlight) },
-                            onPin = { viewModel.setPinned(spotlight) },
-                            onArchive = { viewModel.setArchived(spotlight) },
-                            onDelete = { deleting = spotlight },
-                            onTagClick = ::toggleTag
-                        )
-                    } else if (state !is UiState.Loading) {
-                        WelcomeProjectsBentoCard(
-                            enabled = !busy,
-                            onCreate = { openForm() },
-                            onImport = { importLauncher.launch(arrayOf("*/*")) }
-                        )
-                    }
+                item(key = "bento-hero-grid") {
+                    ProjectsBentoHeroGrid(
+                        latestTitle = spotlight?.name,
+                        latestPreview = spotlight?.description,
+                        latestDateLabel = spotlight?.let { shortDateFmt.format(Date(it.updatedAt)) },
+                        hasApiKey = hasGeminiOrProvider,
+                        hasImageAnalysis = hasAnalysisProject,
+                        hasGlassCustomized = hasGlassCustomized,
+                        templatesCount = promptCount,
+                        onQuickStartClick = { (onOpenProviders ?: onOpenSettings)?.invoke() ?: openForm() },
+                        onImageAnalysisClick = { onOpenImageAnalysis?.invoke() ?: openForm() },
+                        onTemplatesClick = { (onOpenPromptLibrary ?: onCreatePrompt)?.invoke() ?: openForm() },
+                        onLatestClick = { spotlight?.let { onOpen(it.id) } ?: openForm() }
+                    )
                 }
 
                 item(key = "bento-metrics") {
@@ -446,43 +926,6 @@ fun ProjectsHomeScreen(
                                     .weight(1f)
                                     .fillMaxHeight()
                             )
-                        }
-                    }
-                }
-
-                if (onCreatePrompt != null || onOpenImageAnalysis != null) {
-                    item(key = "bento-shortcuts") {
-                        LiquidBentoRow(spacing = 10.dp) {
-                            if (onCreatePrompt != null) {
-                                LiquidBentoCard(
-                                    title = "توليد موجّه",
-                                    subtitle = "حلّل الفكرة وابنِ خطة تنفيذ",
-                                    icon = Icons.Outlined.AutoAwesome,
-                                    accentTint = colors.accentPrimary,
-                                    elevation = GlassElevation.Tinted,
-                                    cornerRadius = 22.dp,
-                                    contentPadding = PaddingValues(14.dp),
-                                    onClick = onCreatePrompt,
-                                    modifier = Modifier
-                                        .weight(1.25f)
-                                        .fillMaxHeight()
-                                )
-                            }
-                            if (onOpenImageAnalysis != null) {
-                                LiquidBentoCard(
-                                    title = "تحليل صورة",
-                                    subtitle = "استلهام واجهة",
-                                    icon = Icons.Outlined.Image,
-                                    accentTint = colors.accentCyan,
-                                    elevation = GlassElevation.Regular,
-                                    cornerRadius = 22.dp,
-                                    contentPadding = PaddingValues(14.dp),
-                                    onClick = onOpenImageAnalysis,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                )
-                            }
                         }
                     }
                 }
@@ -614,8 +1057,8 @@ fun ProjectsHomeScreen(
                 }
 
                 is UiState.Empty -> {
-                    if (filter.isActive) {
-                        item(key = "empty-filter") {
+                    item(key = if (filter.isActive) "empty-filter" else "empty-projects") {
+                        if (filter.isActive) {
                             LiquidBentoCard(
                                 title = "لا توجد مشاريع مطابقة للبحث أو التصفية الحالية.",
                                 icon = Icons.Outlined.Inbox,
@@ -626,6 +1069,13 @@ fun ProjectsHomeScreen(
                                     onClick = { viewModel.clearFilters() }
                                 )
                             }
+                        } else {
+                            LiquidEmptyState(
+                                title = "لا توجد مشاريع محفوظة بعد",
+                                subtitle = "ارفع لقطة شاشة أو أنشئ موجهك الأول وسيتم حفظه هنا تلقائياً.",
+                                ctaText = "إنشاء مشروع جديد",
+                                onCtaClick = { openForm() }
+                            )
                         }
                     }
                 }
@@ -742,6 +1192,61 @@ fun ProjectsHomeScreen(
                 }
             }
         }
+
+        val liveQuickActions = remember(
+            onOpenImageAnalysis,
+            onCreatePrompt,
+            onOpenProviders,
+            onOpenSettings
+        ) {
+            buildList {
+                add(
+                    QuickActionItem(
+                        title = "مشروع موجه جديد",
+                        icon = Icons.Rounded.EditNote,
+                        accentColor = Color(0xFF2B84EA),
+                        onClick = { openForm() }
+                    )
+                )
+                onOpenImageAnalysis?.let { openImg ->
+                    add(
+                        QuickActionItem(
+                            title = "تحليل لقطة شاشة UI",
+                            icon = Icons.Rounded.ImageSearch,
+                            accentColor = Color(0xFF14B8A6),
+                            onClick = openImg
+                        )
+                    )
+                }
+                onCreatePrompt?.let { openGen ->
+                    add(
+                        QuickActionItem(
+                            title = "توليد هيكل Compose",
+                            icon = Icons.Rounded.Code,
+                            accentColor = Color(0xFF7C3AED),
+                            onClick = openGen
+                        )
+                    )
+                }
+                (onOpenProviders ?: onOpenSettings)?.let { openApi ->
+                    add(
+                        QuickActionItem(
+                            title = "إدارة مزودي API",
+                            icon = Icons.Rounded.Key,
+                            accentColor = Color(0xFFF59E0B),
+                            onClick = openApi
+                        )
+                    )
+                }
+            }
+        }
+
+        LiquidQuickActionsOverlay(
+            visible = isActionMenuOpen,
+            actions = liveQuickActions,
+            onDismiss = { isActionMenuOpen = false },
+            bottomClearance = bottomBarClearance
+        )
     }
 
     if (showForm) {
@@ -796,218 +1301,6 @@ fun ProjectsHomeScreen(
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun WelcomeProjectsBentoCard(
-    enabled: Boolean,
-    onCreate: () -> Unit,
-    onImport: () -> Unit
-) {
-    val colors = LiquidGlassTheme.colors
-    LiquidGlassSurface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        elevation = GlassElevation.Tinted,
-        highlighted = true,
-        accentTint = colors.accentPrimary,
-        contentPadding = PaddingValues(20.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                LiquidGlassIconOrb(
-                    icon = Icons.Outlined.AutoAwesome,
-                    size = 46.dp,
-                    tint = colors.accentPrimary
-                )
-                LiquidGlassStatusPill(
-                    label = "مساحة محلية خاصة",
-                    color = colors.success,
-                    containerColor = colors.successContainer
-                )
-            }
-            LocalizedText(
-                text = "ابدأ مشروعك الأول",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = colors.textPrimary
-            )
-            LocalizedText(
-                text = stringResource(R.string.projects_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textSecondary
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                LiquidGlassActionButton(
-                    label = stringResource(R.string.project_new),
-                    icon = Icons.Filled.Add,
-                    enabled = enabled,
-                    onClick = onCreate
-                )
-                LiquidGlassSecondaryButton(
-                    label = "استيراد",
-                    icon = Icons.Outlined.UploadFile,
-                    enabled = enabled,
-                    onClick = onImport
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FeaturedProjectBentoCard(
-    project: ProjectEntity,
-    dateLabel: String,
-    enabled: Boolean,
-    onOpen: () -> Unit,
-    onEdit: () -> Unit,
-    onPin: () -> Unit,
-    onArchive: () -> Unit,
-    onDelete: () -> Unit,
-    onTagClick: (String) -> Unit
-) {
-    val colors = LiquidGlassTheme.colors
-    val meta = projectKindMeta(project.kind)
-    val accent = projectKindAccent(project.kind, colors)
-    val tags = remember(project.tags) { ProjectTags.parse(project.tags) }
-
-    LiquidGlassSurface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        elevation = GlassElevation.Tinted,
-        highlighted = project.isPinned,
-        accentTint = accent,
-        onClick = onOpen,
-        enabled = enabled,
-        contentPadding = PaddingValues(18.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                LiquidGlassIconOrb(icon = meta.icon, size = 40.dp, tint = accent)
-                LiquidGlassStatusPill(
-                    label = if (project.isPinned) "مشروع مثبّت" else "الأحدث",
-                    color = if (project.isPinned) colors.accentGold else accent,
-                    containerColor = if (project.isPinned) colors.warningContainer else accent.copy(
-                        alpha = if (colors.isDark) 0.24f else 0.14f
-                    )
-                )
-                LiquidGlassCapsule(label = meta.labelAr, compact = true)
-                Spacer(Modifier.weight(1f))
-                LocalizedText(
-                    text = dateLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textMuted
-                )
-            }
-
-            LocalizedText(
-                text = project.name,
-                style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Content),
-                fontWeight = FontWeight.Bold,
-                color = colors.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            if (project.description.isNotBlank()) {
-                LocalizedText(
-                    text = project.description,
-                    style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
-                    color = colors.textSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            if (tags.isNotEmpty()) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    tags.take(3).forEach { tag ->
-                        LiquidGlassCapsule(
-                            label = "#$tag",
-                            compact = true,
-                            enabled = enabled,
-                            onClick = { onTagClick(tag) }
-                        )
-                    }
-                    if (tags.size > 3) {
-                        LiquidGlassCapsule(
-                            label = "+${tags.size - 3}",
-                            compact = true
-                        )
-                    }
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(0.75.dp)
-                    .background(colors.divider)
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                LiquidGlassIconButton(
-                    icon = if (project.isPinned) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                    contentDescription = if (project.isPinned) "إلغاء التثبيت" else "تثبيت المشروع",
-                    onClick = onPin,
-                    enabled = enabled,
-                    size = 34.dp,
-                    tint = if (project.isPinned) colors.accentGold else colors.textSecondary,
-                    containerTint = if (project.isPinned) colors.accentGold else null
-                )
-                LiquidGlassIconButton(
-                    icon = Icons.Filled.Edit,
-                    contentDescription = stringResource(R.string.project_edit),
-                    onClick = onEdit,
-                    enabled = enabled,
-                    size = 34.dp,
-                    tint = colors.textSecondary
-                )
-                LiquidGlassIconButton(
-                    icon = Icons.Filled.Archive,
-                    contentDescription = "أرشفة المشروع",
-                    onClick = onArchive,
-                    enabled = enabled,
-                    size = 34.dp,
-                    tint = colors.textSecondary
-                )
-                LiquidGlassIconButton(
-                    icon = Icons.Filled.Delete,
-                    contentDescription = stringResource(R.string.project_delete),
-                    onClick = onDelete,
-                    enabled = enabled,
-                    size = 34.dp,
-                    tint = colors.danger
-                )
-                Spacer(Modifier.weight(1f))
-                LiquidGlassSecondaryButton(
-                    label = "فتح",
-                    compact = true,
-                    enabled = enabled,
-                    tint = accent,
-                    onClick = onOpen
-                )
-            }
-        }
     }
 }
 
