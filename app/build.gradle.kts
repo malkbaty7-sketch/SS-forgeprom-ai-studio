@@ -115,6 +115,9 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+    // تمويه خلفي حقيقي (GPU RenderEffect على Android 12+ وتراجع زجاجي آمن للأقدم) —
+    // الإصدار 1.5.4 أحدث إصدار 1.5.x متوافق مع Compose 1.7 وKotlin 2.0.20 (مع إصلاحات R8 وNavigation فوق 1.5.1).
+    implementation("dev.chrisbanes.haze:haze:1.5.4")
     implementation("androidx.navigation:navigation-compose:2.8.0")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 

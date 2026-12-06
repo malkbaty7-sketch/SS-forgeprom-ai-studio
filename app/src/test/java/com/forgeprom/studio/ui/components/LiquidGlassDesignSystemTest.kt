@@ -1,6 +1,8 @@
 package com.forgeprom.studio.ui.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
@@ -8,20 +10,30 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.forgeprom.studio.core.settings.ThemeMode
 import com.forgeprom.studio.ui.screens.formatTokenBudget
 import com.forgeprom.studio.ui.screens.projectKindMeta
+import com.forgeprom.studio.ui.theme.DarkLiquidGlassColors
+import com.forgeprom.studio.ui.theme.LightLiquidGlassColors
 import com.forgeprom.studio.ui.theme.LiquidGlassTheme
 import com.forgeprom.studio.ui.theme.LiquidGlassThemeState
 import com.forgeprom.studio.ui.theme.LiquidMeshBackground
+import com.forgeprom.studio.ui.theme.LocalLiquidHazeState
 import com.forgeprom.studio.ui.theme.resolveIsDark
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -129,5 +141,70 @@ class LiquidGlassDesignSystemTest {
         assertEquals("50K", formatTokenBudget(50_000L))
         assertEquals("200K", formatTokenBudget(200_000L))
         assertEquals("1M", formatTokenBudget(1_000_000L))
+    }
+
+    @Test
+    fun hazeStatePropagatesThroughMeshAndLayeredGlassSurfacesRender() {
+        assertEquals(14.dp, glassBlurRadius(GlassElevation.UltraThin))
+        assertEquals(20.dp, glassBlurRadius(GlassElevation.Regular))
+        assertEquals(24.dp, glassBlurRadius(GlassElevation.Elevated))
+        assertEquals(22.dp, glassBlurRadius(GlassElevation.Tinted))
+        assertEquals(28.dp, glassBlurRadius(GlassElevation.Dock))
+
+        val darkStyle = LiquidGlassTheme.hazeStyle(
+            colors = DarkLiquidGlassColors,
+            tintColor = DarkLiquidGlassColors.glassDock.copy(alpha = 0.52f),
+            fallbackColor = DarkLiquidGlassColors.glassDock,
+            blurRadius = glassBlurRadius(GlassElevation.Dock)
+        )
+        assertEquals(DarkLiquidGlassColors.canvasBase, darkStyle.backgroundColor)
+        assertEquals(28.dp, darkStyle.blurRadius)
+
+        val lightStyle = LiquidGlassTheme.hazeStyle(
+            colors = LightLiquidGlassColors,
+            tintColor = LightLiquidGlassColors.glassSurface.copy(alpha = 0.50f),
+            fallbackColor = LightLiquidGlassColors.glassSurface
+        )
+        assertEquals(LightLiquidGlassColors.canvasBase, lightStyle.backgroundColor)
+        assertEquals(20.dp, lightStyle.blurRadius)
+
+        var providedState: HazeState? = null
+        var rootState: HazeState? = null
+        val items = listOf(
+            LiquidGlassNavItem("home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
+            LiquidGlassNavItem("projects", "المشاريع", Icons.Filled.Folder, Icons.Outlined.Folder)
+        )
+        compose.setContent {
+            val shared = remember { HazeState() }
+            rootState = shared
+            LiquidGlassTheme(themeMode = ThemeMode.DARK, animatedMesh = false, blurEnabled = true) {
+                LiquidMeshBackground(animated = false, hazeState = shared) {
+                    providedState = LocalLiquidHazeState.current
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        LiquidGlassTopBar(title = "شريط التمويه")
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .hazeSource(state = shared, zIndex = 1f, key = "test-content")
+                        ) {
+                            LiquidBentoCard(title = "بطاقة مموّهة") {
+                                LiquidGlassCapsule(label = "Haze 1.5.4", selected = true)
+                            }
+                        }
+                        LiquidGlassFloatingBar(
+                            items = items,
+                            currentRoute = "home",
+                            onSelect = {},
+                            hazeState = shared
+                        )
+                    }
+                }
+            }
+        }
+        assertNotNull(providedState)
+        assertSame(rootState, providedState)
+        compose.onNodeWithText("شريط التمويه").assertIsDisplayed()
+        compose.onNodeWithText("بطاقة مموّهة").assertIsDisplayed()
+        compose.onNodeWithText("Haze 1.5.4").assertIsDisplayed()
     }
 }

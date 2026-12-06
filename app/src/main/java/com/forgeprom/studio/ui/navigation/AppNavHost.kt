@@ -85,6 +85,8 @@ import com.forgeprom.studio.ui.state.StoryBooksViewModel
 import com.forgeprom.studio.ui.state.appViewModel
 import com.forgeprom.studio.ui.theme.LiquidGlassTheme
 import com.forgeprom.studio.ui.theme.LiquidMeshBackground
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 
 private val baseNavItems = listOf(
     LiquidGlassNavItem(Destinations.DASHBOARD, "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
@@ -148,8 +150,9 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
     val edgeToEdgeBottomScreen = currentRoute == Destinations.PROJECTS ||
         currentRoute == Destinations.SETTINGS ||
         currentRoute == Destinations.PROVIDERS
+    val hazeState = remember { HazeState() }
 
-    LiquidMeshBackground {
+    LiquidMeshBackground(hazeState = hazeState) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 720.dp && maxHeight >= 500.dp
             val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -259,6 +262,7 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
+                                .hazeSource(state = hazeState, zIndex = 1f, key = "app-content")
                                 .then(contentModifier),
                             contentAlignment = Alignment.TopCenter
                         ) {
@@ -406,6 +410,7 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                         items = navItems,
                         currentRoute = activeDockRoute,
                         onSelect = ::select,
+                        hazeState = hazeState,
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }

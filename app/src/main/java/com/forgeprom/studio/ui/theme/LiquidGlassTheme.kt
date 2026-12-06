@@ -33,8 +33,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.forgeprom.studio.core.settings.ThemeMode
+import dev.chrisbanes.haze.HazeDefaults
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeSource
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -199,6 +206,7 @@ class LiquidGlassThemeState(
     val themeMode: ThemeMode,
     val isDark: Boolean,
     val animatedMesh: Boolean = true,
+    val blurEnabled: Boolean = HazeDefaults.blurEnabled(),
     private val onModeChange: ((ThemeMode) -> Unit)? = null
 ) {
     val modeLabelAr: String
@@ -228,14 +236,16 @@ fun rememberLiquidGlassThemeState(
     themeMode: ThemeMode,
     systemDark: Boolean = isSystemInDarkTheme(),
     animatedMesh: Boolean = true,
+    blurEnabled: Boolean = HazeDefaults.blurEnabled(),
     onModeChange: ((ThemeMode) -> Unit)? = null
 ): LiquidGlassThemeState {
     val isDark = resolveIsDark(themeMode, systemDark)
-    return remember(themeMode, isDark, animatedMesh, onModeChange) {
+    return remember(themeMode, isDark, animatedMesh, blurEnabled, onModeChange) {
         LiquidGlassThemeState(
             themeMode = themeMode,
             isDark = isDark,
             animatedMesh = animatedMesh,
+            blurEnabled = blurEnabled,
             onModeChange = onModeChange
         )
     }
@@ -253,6 +263,9 @@ val LocalLiquidGlassColors = staticCompositionLocalOf { LightLiquidGlassColors }
 val LocalLiquidGlassThemeState = staticCompositionLocalOf {
     LiquidGlassThemeState(themeMode = ThemeMode.SYSTEM, isDark = false)
 }
+
+/** حالة Haze المشتركة لتمويه الخلفية الحيّ؛ `null` تعني استخدام طبقة زجاجية صافية دون تمويه. */
+val LocalLiquidHazeState = staticCompositionLocalOf<HazeState?> { null }
 
 /**
  * مخططات Material 3 المتناغمة مع Liquid Glass.
@@ -340,6 +353,26 @@ object LiquidGlassTheme {
         @ReadOnlyComposable
         get() = LocalLiquidGlassColors.current.isDark
 
+    val hazeState: HazeState?
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalLiquidHazeState.current
+
+    /** نمط Haze موحّد مع خلفية معتمة آمنة لمنع تسرب الحواف وتراجع scrim تلقائي عند تعطيل التمويه. */
+    fun hazeStyle(
+        colors: LiquidGlassColors,
+        tintColor: Color,
+        fallbackColor: Color,
+        blurRadius: Dp = 20.dp,
+        noiseFactor: Float = if (colors.isDark) 0.07f else 0.04f
+    ): HazeStyle = HazeStyle(
+        backgroundColor = colors.canvasBase,
+        tint = HazeTint(tintColor),
+        blurRadius = blurRadius,
+        noiseFactor = noiseFactor,
+        fallbackTint = HazeTint(fallbackColor)
+    )
+
     /** حافة انكسار زجاجية قطرية (إضاءة علوية ساطعة ← منتصف شفاف ← ارتداد لوني سفلي). */
     fun specularBorderBrush(
         colors: LiquidGlassColors,
@@ -390,12 +423,14 @@ object LiquidGlassTheme {
 fun LiquidGlassTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     animatedMesh: Boolean = true,
+    blurEnabled: Boolean = HazeDefaults.blurEnabled(),
     onThemeModeChange: ((ThemeMode) -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val themeState = rememberLiquidGlassThemeState(
         themeMode = themeMode,
         animatedMesh = animatedMesh,
+        blurEnabled = blurEnabled,
         onModeChange = onThemeModeChange
     )
     val glassColors = if (themeState.isDark) DarkLiquidGlassColors else LightLiquidGlassColors
@@ -426,13 +461,14 @@ fun LiquidGlassTheme(
 
 /**
  * خلفية التدرج الشبكي الحيّ (Mesh Gradient) — ترسم هالات ضوئية ناعمة
- * متعددة الطبقات باستخدام `Brush.radialGradient` لضمان أداء سلس على
- * جميع إصدارات Android (API 26–35) واختبارات Robolectric دون اعتماد على blur مكلف.
+ * متعددة الطبقات وتُسجّل طبقة `Canvas` كمصدر Haze (`zIndex = 0f`) لتمويه
+ * خلفي حقيقي على Android 12+ وتراجع scrim سلس على الإصدارات الأقدم وRobolectric.
  */
 @Composable
 fun LiquidMeshBackground(
     modifier: Modifier = Modifier,
     animated: Boolean = LiquidGlassTheme.state.animatedMesh,
+    hazeState: HazeState = remember { HazeState() },
     content: @Composable BoxScope.() -> Unit
 ) {
     val colors = LiquidGlassTheme.colors
@@ -452,84 +488,93 @@ fun LiquidMeshBackground(
         0.35f
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.canvasBase)
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val baseRadius = size.minDimension.coerceAtLeast(1f)
+    CompositionLocalProvider(LocalLiquidHazeState provides hazeState) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(colors.canvasBase)
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(state = hazeState, zIndex = 0f, key = "liquid-mesh")
+            ) {
+                val w = size.width
+                val h = size.height
+                val baseRadius = size.minDimension.coerceAtLeast(1f)
 
-            // طبقة جوّية عمودية خفيفة توحّد التباين
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(colors.meshAtmosphereTop, Color.Transparent, colors.meshAtmosphereBottom)
+                // خلفية أساسية داخل طبقة Haze لضمان التقاط ألوان الشبكة كاملة
+                drawRect(color = colors.canvasBase)
+
+                // طبقة جوّية عمودية خفيفة توحّد التباين
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(colors.meshAtmosphereTop, Color.Transparent, colors.meshAtmosphereBottom)
+                    )
                 )
-            )
 
-            // الهالة البنفسجية العلوية (الأولى)
-            val orb1 = Offset(
-                x = w * (0.18f + 0.08f * cos(phase)),
-                y = h * (0.14f + 0.05f * sin(phase))
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(colors.meshPrimary, Color.Transparent),
-                    center = orb1,
-                    radius = baseRadius * 0.92f
-                ),
-                radius = baseRadius * 0.92f,
-                center = orb1
-            )
+                // الهالة البنفسجية العلوية (الأولى)
+                val orb1 = Offset(
+                    x = w * (0.18f + 0.08f * cos(phase)),
+                    y = h * (0.14f + 0.05f * sin(phase))
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(colors.meshPrimary, Color.Transparent),
+                        center = orb1,
+                        radius = baseRadius * 0.92f
+                    ),
+                    radius = baseRadius * 0.92f,
+                    center = orb1
+                )
 
-            // الهالة الياقوتية الجانبية (الثانية)
-            val orb2 = Offset(
-                x = w * (0.86f + 0.06f * sin(phase * 0.9f)),
-                y = h * (0.30f + 0.06f * cos(phase * 0.8f))
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(colors.meshSecondary, Color.Transparent),
-                    center = orb2,
-                    radius = baseRadius * 0.88f
-                ),
-                radius = baseRadius * 0.88f,
-                center = orb2
-            )
+                // الهالة الياقوتية الجانبية (الثانية)
+                val orb2 = Offset(
+                    x = w * (0.86f + 0.06f * sin(phase * 0.9f)),
+                    y = h * (0.30f + 0.06f * cos(phase * 0.8f))
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(colors.meshSecondary, Color.Transparent),
+                        center = orb2,
+                        radius = baseRadius * 0.88f
+                    ),
+                    radius = baseRadius * 0.88f,
+                    center = orb2
+                )
 
-            // الهالة السماوية السفلية (الثالثة — تبرز الشريط العائم)
-            val orb3 = Offset(
-                x = w * (0.30f + 0.09f * sin(phase + 1.2f)),
-                y = h * (0.86f + 0.04f * cos(phase + 0.7f))
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(colors.meshTertiary, Color.Transparent),
-                    center = orb3,
-                    radius = baseRadius * 0.85f
-                ),
-                radius = baseRadius * 0.85f,
-                center = orb3
-            )
+                // الهالة السماوية السفلية (الثالثة — تبرز الشريط العائم)
+                val orb3 = Offset(
+                    x = w * (0.30f + 0.09f * sin(phase + 1.2f)),
+                    y = h * (0.86f + 0.04f * cos(phase + 0.7f))
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(colors.meshTertiary, Color.Transparent),
+                        center = orb3,
+                        radius = baseRadius * 0.85f
+                    ),
+                    radius = baseRadius * 0.85f,
+                    center = orb3
+                )
 
-            // وميض دافئ خافت للتوازن البصري
-            val orb4 = Offset(
-                x = w * (0.78f + 0.05f * cos(phase + 2.1f)),
-                y = h * (0.76f + 0.05f * sin(phase + 1.9f))
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(colors.meshWarmGlow, Color.Transparent),
-                    center = orb4,
-                    radius = baseRadius * 0.65f
-                ),
-                radius = baseRadius * 0.65f,
-                center = orb4
-            )
+                // وميض دافئ خافت للتوازن البصري
+                val orb4 = Offset(
+                    x = w * (0.78f + 0.05f * cos(phase + 2.1f)),
+                    y = h * (0.76f + 0.05f * sin(phase + 1.9f))
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(colors.meshWarmGlow, Color.Transparent),
+                        center = orb4,
+                        radius = baseRadius * 0.65f
+                    ),
+                    radius = baseRadius * 0.65f,
+                    center = orb4
+                )
+            }
+            content()
         }
-        content()
     }
 }
 

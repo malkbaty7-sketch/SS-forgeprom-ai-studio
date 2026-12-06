@@ -63,6 +63,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -132,6 +133,7 @@ import com.forgeprom.studio.ui.theme.DarkLiquidGlassColors
 import com.forgeprom.studio.ui.theme.LightLiquidGlassColors
 import com.forgeprom.studio.ui.theme.LiquidGlassColors
 import com.forgeprom.studio.ui.theme.LiquidGlassTheme
+import com.forgeprom.studio.ui.theme.LocalLiquidHazeState
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -1377,11 +1379,12 @@ private fun ProviderGlassConnectionCard(
                 }
             }
 
-            // مؤشر الميزانية اليومية للتوكنات
+            // مؤشر الميزانية اليومية للتوكنات (داخل بطاقة مموّهة مسبقاً فلا نضاعف كلفة GPU)
             LiquidGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 elevation = GlassElevation.UltraThin,
+                blurEnabled = false,
                 contentPadding = PaddingValues(10.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1586,12 +1589,13 @@ private fun LiquidProviderEditorDialog(
         feedback = null
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.glassDialog,
-        titleContentColor = colors.textPrimary,
-        textContentColor = colors.textSecondary,
-        title = { LocalizedText(if (initial == null) "إضافة مزوّد" else "تعديل الاتصال") },
+    CompositionLocalProvider(LocalLiquidHazeState provides null) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = colors.glassDialog,
+            titleContentColor = colors.textPrimary,
+            textContentColor = colors.textSecondary,
+            title = { LocalizedText(if (initial == null) "إضافة مزوّد" else "تعديل الاتصال") },
         text = {
             Column(
                 modifier = Modifier
@@ -1849,7 +1853,8 @@ private fun LiquidProviderEditorDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { LocalizedText("إلغاء") }
         }
-    )
+        )
+    }
 }
 
 private tailrec fun Context.findSettingsActivity(): Activity? = when (this) {

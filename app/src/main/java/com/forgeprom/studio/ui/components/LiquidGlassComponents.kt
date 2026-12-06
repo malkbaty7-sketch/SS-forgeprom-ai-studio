@@ -85,6 +85,9 @@ import androidx.compose.ui.unit.sp
 import com.forgeprom.studio.ui.i18n.Text
 import com.forgeprom.studio.ui.i18n.translate
 import com.forgeprom.studio.ui.theme.LiquidGlassTheme
+import com.forgeprom.studio.ui.theme.LocalLiquidHazeState
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
 
 /** مستويات عمق السطح الزجاجي. */
 enum class GlassElevation {
@@ -95,11 +98,20 @@ enum class GlassElevation {
     Dock
 }
 
+/** نصف قطر التمويه الخلفي (Haze) المناسب لكل مستوى عمق زجاجي. */
+fun glassBlurRadius(elevation: GlassElevation): Dp = when (elevation) {
+    GlassElevation.UltraThin -> 14.dp
+    GlassElevation.Regular -> 20.dp
+    GlassElevation.Elevated -> 24.dp
+    GlassElevation.Tinted -> 22.dp
+    GlassElevation.Dock -> 28.dp
+}
+
 /**
  * السطح الزجاجي الأساسي (LiquidGlassSurface) — يجمع بين:
  * 1) ظل محيطي ناعم ملوّن.
- * 2) طبقة زجاجية نصف شفافة + لمعة انكسار داخلية عمودية.
- * 3) هالة ركنية اختيارية (`accentTint`) لتمييز بطاقات البينتو.
+ * 2) تمويه خلفي حقيقي عبر Haze على Android 12+ مع تراجع scrim تلقائي للأقدم.
+ * 3) هالة ركنية اختيارية (`accentTint`) ولمعة انكسار داخلية عمودية.
  * 4) إطار specular قطري مضيء.
  * 5) ارتداد ضغط لمسي ناعم عند جعل السطح قابلاً للنقر.
  */
@@ -112,6 +124,8 @@ fun LiquidGlassSurface(
     accentTint: Color? = null,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
+    hazeState: HazeState? = LocalLiquidHazeState.current,
+    blurEnabled: Boolean = LiquidGlassTheme.state.blurEnabled,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -134,6 +148,20 @@ fun LiquidGlassSurface(
         GlassElevation.Tinted -> colors.glassTinted
         GlassElevation.Dock -> colors.glassDock
     }
+    val liveTintAlpha = when (elevation) {
+        GlassElevation.UltraThin -> if (colors.isDark) 0.28f else 0.36f
+        GlassElevation.Regular -> if (colors.isDark) 0.42f else 0.50f
+        GlassElevation.Elevated -> if (colors.isDark) 0.52f else 0.62f
+        GlassElevation.Tinted -> if (colors.isDark) 0.44f else 0.54f
+        GlassElevation.Dock -> if (colors.isDark) 0.52f else 0.64f
+    }
+    val noiseFactor = when (elevation) {
+        GlassElevation.UltraThin -> if (colors.isDark) 0.06f else 0.03f
+        GlassElevation.Regular -> if (colors.isDark) 0.07f else 0.04f
+        GlassElevation.Elevated -> if (colors.isDark) 0.08f else 0.05f
+        GlassElevation.Tinted -> if (colors.isDark) 0.08f else 0.04f
+        GlassElevation.Dock -> if (colors.isDark) 0.09f else 0.05f
+    }
     val shadowDp = when (elevation) {
         GlassElevation.UltraThin -> 0.dp
         GlassElevation.Regular -> if (colors.isDark) 10.dp else 8.dp
@@ -155,6 +183,21 @@ fun LiquidGlassSurface(
         accentTint = accentTint
     )
     val sheenBrush = LiquidGlassTheme.glassSheenBrush(colors, intensity = sheenIntensity)
+
+    val backdropModifier = if (hazeState != null && blurEnabled) {
+        val style = LiquidGlassTheme.hazeStyle(
+            colors = colors,
+            tintColor = containerColor.copy(alpha = liveTintAlpha),
+            fallbackColor = containerColor,
+            blurRadius = glassBlurRadius(elevation),
+            noiseFactor = noiseFactor
+        )
+        Modifier.hazeEffect(state = hazeState, style = style) {
+            this.blurEnabled = true
+        }
+    } else {
+        Modifier.background(containerColor)
+    }
 
     val interactiveModifier = if (onClick != null) {
         Modifier
@@ -196,7 +239,7 @@ fun LiquidGlassSurface(
                 }
             )
             .clip(shape)
-            .background(containerColor)
+            .then(backdropModifier)
             .drawBehind {
                 if (accentTint != null) {
                     val glowRadius = size.maxDimension.coerceAtLeast(1f) * 0.72f
@@ -1047,21 +1090,37 @@ fun LiquidGlassNoticeBanner(
     }
 }
 
-/** شريط علوي زجاجي نصف شفاف يراعي `statusBarsPadding()` ويدعم زر الرجوع أو أيقونة الهوية. */
+/** شريط علوي زجاجي نصف شفاف يراعي `statusBarsPadding()` ويدعم تمويه Haze وزر الرجوع أو أيقونة الهوية. */
 @Composable
 fun LiquidGlassTopBar(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    hazeState: HazeState? = LocalLiquidHazeState.current,
+    blurEnabled: Boolean = LiquidGlassTheme.state.blurEnabled,
     onBack: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null
 ) {
     val colors = LiquidGlassTheme.colors
+    val topBarBackdrop = if (hazeState != null && blurEnabled) {
+        val style = LiquidGlassTheme.hazeStyle(
+            colors = colors,
+            tintColor = colors.glassTopBar.copy(alpha = if (colors.isDark) 0.52f else 0.62f),
+            fallbackColor = colors.glassTopBar,
+            blurRadius = 22.dp,
+            noiseFactor = if (colors.isDark) 0.06f else 0.03f
+        )
+        Modifier.hazeEffect(state = hazeState, style = style) {
+            this.blurEnabled = true
+        }
+    } else {
+        Modifier.background(colors.glassTopBar)
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.glassTopBar)
+            .then(topBarBackdrop)
             .background(
                 Brush.verticalGradient(
                     colors = listOf(colors.sheenTop.copy(alpha = colors.sheenTop.alpha * 0.5f), Color.Transparent)
@@ -1153,7 +1212,9 @@ fun LiquidGlassFloatingBar(
     items: List<LiquidGlassNavItem>,
     currentRoute: String?,
     onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hazeState: HazeState? = LocalLiquidHazeState.current,
+    blurEnabled: Boolean = LiquidGlassTheme.state.blurEnabled
 ) {
     val colors = LiquidGlassTheme.colors
     Box(
@@ -1169,6 +1230,8 @@ fun LiquidGlassFloatingBar(
                 .fillMaxWidth(),
             shape = RoundedCornerShape(30.dp),
             elevation = GlassElevation.Dock,
+            hazeState = hazeState,
+            blurEnabled = blurEnabled,
             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
         ) {
             Row(
