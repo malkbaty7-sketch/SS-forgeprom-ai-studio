@@ -25,6 +25,7 @@ import com.forgeprom.studio.core.settings.AppSettings
 import com.forgeprom.studio.ui.screens.AboutScreen
 import com.forgeprom.studio.ui.screens.AnalysisScreen
 import com.forgeprom.studio.ui.screens.BackupScreen
+import com.forgeprom.studio.ui.screens.CinematicPromptScreen
 import com.forgeprom.studio.ui.screens.DashboardScreen
 import com.forgeprom.studio.ui.screens.EditorScreen
 import com.forgeprom.studio.ui.screens.ImageScreen
@@ -112,7 +113,8 @@ fun ForgePromNavGraph(
                 onTemplates = { navController.navigate(Destinations.TEMPLATES) },
                 onAbout = { navController.navigate(Destinations.ABOUT) },
                 onPromptHistory = { navController.navigate(Destinations.PROMPT_LIBRARY) },
-                onStoryBooks = { navController.navigate(Destinations.STORY_BOOKS) }
+                onStoryBooks = { navController.navigate(Destinations.STORY_BOOKS) },
+                onCinematic = { navController.navigate(Destinations.CINEMATIC) }
             )
         }
 
@@ -201,6 +203,13 @@ fun ForgePromNavGraph(
 
         glassComposable(Destinations.STORY_BOOKS) {
             StoryBooksScreen(container = container, viewModel = storyBooksViewModel)
+        }
+
+        glassComposable(Destinations.CINEMATIC) {
+            CinematicPromptScreen(
+                container = container,
+                onSaved = { id -> navController.navigate(Destinations.projectDetail(id)) }
+            )
         }
 
         glassComposable(Destinations.PROJECT_DETAIL) { entry ->

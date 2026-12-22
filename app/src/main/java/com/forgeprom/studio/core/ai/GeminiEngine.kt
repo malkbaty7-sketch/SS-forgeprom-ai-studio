@@ -28,6 +28,9 @@ class GeminiEngine(private val apiKeyStore: ApiKeyStore) : AiEngine {
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)
+        .callTimeout(150, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
 
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
@@ -80,11 +83,11 @@ class GeminiEngine(private val apiKeyStore: ApiKeyStore) : AiEngine {
             val source = requireNotNull(resp.body).source()
             val full = StringBuilder()
             while (!source.exhausted()) {
-                val line = source.readUtf8Line() ?: break
+                val line = source.readBoundedUtf8Line() ?: break
                 if (!line.startsWith("data:")) continue
                 val text = StreamingProtocol.geminiText(line.substring(5).trim())
                 if (text.isNotEmpty()) {
-                    full.append(text)
+                    full.appendBounded(text)
                     emit(GenerationEvent.TextDelta(text))
                 }
             }
@@ -154,7 +157,7 @@ class GeminiEngine(private val apiKeyStore: ApiKeyStore) : AiEngine {
             .post(body.toString().toRequestBody(jsonMedia))
             .build()
         client.newCall(request).execute().use { resp ->
-            val text = resp.body?.string() ?: ""
+            val text = resp.body.readBoundedString()
             require(resp.isSuccessful) { "فشل Gemini (HTTP " + resp.code + ")" }
             return JSONObject(text)
         }

@@ -47,7 +47,7 @@ domain/            IdeaAnalyzer، PromptBuilder، QualityChecker، Critique، Ar
 ## تدفق التوليد
 
 ```
-CreateScreen (فكرة) → IdeaAnalyzer.analyze → SessionHolder.draft
+PromptBuilderScreen (فكرة) → IdeaAnalyzer.analyze → SessionHolder.draft
   → AnalysisScreen (تحرير/اعتماد) → AiEngineManager.defaultForTask("general").generate
   → PromptBuilder (12 قسماً) → QualityChecker (14 عنصراً) → Critique
   → ResultScreen (6 تبويبات: برومبت/فهم/نقد/افتراضات/جودة/تصدير)

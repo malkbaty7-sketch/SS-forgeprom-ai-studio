@@ -5,9 +5,14 @@ import { shutdown } from './lifecycle.mjs';
 
 const {
   GATEWAY_TOKEN, GATEWAY_ACCOUNTS, DATABASE_URL, OPENAI_API_KEY, OPENAI_MODEL,
-  PORT = '8080', HOST = '0.0.0.0'
+  PORT = '8080', HOST = '127.0.0.1'
 } = process.env;
 if (!OPENAI_API_KEY || !OPENAI_MODEL) throw new Error('Configure OPENAI_API_KEY and OPENAI_MODEL');
+// الربط العام بنص واضح ممنوع افتراضياً (SEC-06): يلزم إقرار صريح بوجود وكيل TLS أمامه.
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
+if (!LOOPBACK_HOSTS.has(HOST) && process.env.ALLOW_PUBLIC_BIND !== '1') {
+  throw new Error('Refusing non-loopback HOST without ALLOW_PUBLIC_BIND=1 (terminate TLS in a reverse proxy first)');
+}
 const authenticate = createAccess(GATEWAY_ACCOUNTS, GATEWAY_TOKEN);
 const takeQuota = DATABASE_URL
   ? (await import('./shared-quota.mjs')).createSharedQuota(DATABASE_URL)

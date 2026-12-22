@@ -259,13 +259,13 @@ val LightLiquidGlassColors = LiquidGlassColors(
     shadowColor = Color(0xFF19152E).copy(alpha = 0.13f),
     textPrimary = LightLiquidPalette.primaryText,
     textSecondary = LightLiquidPalette.secondaryText,
-    textMuted = Color(0xFF726B8F),
+    textMuted = Color(0xFF655E82), // تباين 5.32:1 على الخلفية الفاتحة
     iconPrimary = Color(0xFF4B37B8),
     iconMuted = LightLiquidPalette.secondaryText,
     accentPrimary = Color(0xFF6D57E6),
     accentSecondary = LightLiquidPalette.actionBlue,
-    accentCyan = Color(0xFF229A8A),
-    accentGold = Color(0xFFB59124),
+    accentCyan = Color(0xFF177E70), // تباين 4.94:1 على الأبيض
+    accentGold = Color(0xFF8A6D14), // تباين 4.91:1 على الأبيض
     onAccent = Color.White,
     success = Color(0xFF177E70),
     successContainer = Color(0xFFD1FAE5).copy(alpha = 0.82f),
@@ -319,7 +319,7 @@ val DarkLiquidGlassColors = LiquidGlassColors(
     iconMuted = DarkLiquidPalette.secondaryText,
     accentPrimary = Color(0xFF5D47D6),
     accentSecondary = DarkLiquidPalette.actionBlue,
-    accentCyan = Color(0xFF187E71),
+    accentCyan = Color(0xFF2FBFA8), // تباين 8.13:1 على الخلفية الداكنة
     accentGold = Color(0xFFC9A22D),
     onAccent = Color.White,
     success = Color(0xFF4ED4C0),
@@ -385,7 +385,8 @@ fun resolveLiquidGlassColors(
 class LiquidGlassThemeState(
     val themeMode: ThemeMode,
     val isDark: Boolean,
-    val animatedMesh: Boolean = true,
+    // ساكنة افتراضياً (أداء/بطارية): التدرج نفسه يبقى، بلا إعادة رسم كل إطار.
+    val animatedMesh: Boolean = false,
     val blurEnabled: Boolean = HazeDefaults.blurEnabled(),
     val glassStyle: GlassStyle = GlassStyle.LIQUID_GLASS,
     val reduceTransparency: Boolean = false,
@@ -425,7 +426,7 @@ class LiquidGlassThemeState(
 fun rememberLiquidGlassThemeState(
     themeMode: ThemeMode,
     systemDark: Boolean = isSystemInDarkTheme(),
-    animatedMesh: Boolean = true,
+    animatedMesh: Boolean = false,
     blurEnabled: Boolean = HazeDefaults.blurEnabled(),
     glassStyle: GlassStyle = GlassStyle.LIQUID_GLASS,
     reduceTransparency: Boolean = false,
@@ -646,7 +647,7 @@ fun ForgePromLiquidTheme(
 @Composable
 fun LiquidGlassTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    animatedMesh: Boolean = true,
+    animatedMesh: Boolean = false,
     blurEnabled: Boolean = HazeDefaults.blurEnabled(),
     glassStyle: GlassStyle = GlassStyle.LIQUID_GLASS,
     reduceTransparency: Boolean = false,
@@ -710,7 +711,10 @@ fun LiquidMeshBackground(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalLiquidPalette.current
-    val phase = if (animated) {
+    // تقليل الشفافية/النمط المعتم يوقف الحركة أيضاً احتراماً لتقليل الحركة.
+    val motionEnabled = animated && !palette.reduceTransparency &&
+        palette.glassStyle != GlassStyle.SIMPLE_OPAQUE
+    val phase = if (motionEnabled) {
         val transition = rememberInfiniteTransition(label = "liquid-mesh")
         val value by transition.animateFloat(
             initialValue = 0f,

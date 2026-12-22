@@ -2,7 +2,6 @@ package com.forgeprom.studio.ui.navigation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -33,6 +32,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SettingsBrightness
 import androidx.compose.material.icons.outlined.Tune
@@ -145,6 +145,7 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
         Destinations.PROMPT_LIBRARY -> "الموجهات السابقة"
         Destinations.STORY_BOOKS -> "مكتبة الكتب"
         Destinations.PROVIDERS -> "مزوّدو الذكاء الاصطناعي"
+        Destinations.CINEMATIC -> "صانع برومبتات الفيديو"
         else -> null
     }
     val activeTab = navItems.firstOrNull { it.route == currentRoute }
@@ -322,6 +323,9 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                             },
                             LiquidTopMenuItem("القوالب", Icons.Outlined.MenuBook, colors.accentGold) {
                                 nav.navigate(Destinations.TEMPLATES)
+                            },
+                            LiquidTopMenuItem("صانع برومبتات الفيديو", Icons.Outlined.Movie, colors.accentPrimary) {
+                                nav.navigate(Destinations.CINEMATIC)
                             },
                             LiquidTopMenuItem("المزودون", Icons.Outlined.Cloud, colors.actionBlue) {
                                 nav.navigate(Destinations.PROVIDERS)

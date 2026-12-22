@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
@@ -79,7 +80,8 @@ fun DashboardScreen(
     onTemplates: () -> Unit,
     onAbout: () -> Unit,
     onPromptHistory: () -> Unit,
-    onStoryBooks: () -> Unit
+    onStoryBooks: () -> Unit,
+    onCinematic: () -> Unit
 ) {
     var retry by remember { mutableStateOf(0) }
     val hubState by container.providerConnections.state.collectAsState()
@@ -181,6 +183,13 @@ fun DashboardScreen(
                 modifier = Modifier.weight(1f)
             )
         }
+        QuickActionCard(
+            icon = Icons.Outlined.Movie,
+            title = "برومبتات فيديو سينمائي",
+            subtitle = "صورة وحركة وسلبي — محليًا دون إنترنت",
+            onClick = onCinematic,
+            modifier = Modifier.fillMaxWidth()
+        )
         OutlinedButton(onClick = onPromptHistory, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Outlined.History, contentDescription = null)
             Text("الموجهات السابقة المحفوظة", Modifier.padding(start = 8.dp))
@@ -239,6 +248,7 @@ private fun activityIcon(type: String): ImageVector = when (type) {
     "save" -> Icons.Outlined.Save
     "export" -> Icons.Outlined.Share
     "image" -> Icons.Outlined.Image
+    "cinematic" -> Icons.Outlined.Movie
     else -> Icons.Outlined.History
 }
 
@@ -248,5 +258,6 @@ private fun activityTitle(type: String): String = when (type) {
     "save" -> "حفظ"
     "export" -> "تصدير"
     "image" -> "تحليل صورة"
+    "cinematic" -> "سينمائي"
     else -> type
 }

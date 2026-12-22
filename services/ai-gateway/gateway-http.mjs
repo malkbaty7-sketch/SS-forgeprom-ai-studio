@@ -13,6 +13,30 @@ export function createGateway({
 }) {
   let active = 0;
   const metrics = { accepted: 0, upstreamFailures: 0, completed: 0, upstreamLatencyMs: 0 };
+  // حد محاولات المصادقة الفاشلة لكل IP (SEC-06): 10 فشل/دقيقة ثم حظر دقيقة.
+  // خلف وكيل عكسي يرى الخادم IP الوكيل، فيلزم حد معدل عند الوكيل أيضاً.
+  const authFailures = new Map();
+  function authRetryAfter(ip, now) {
+    const entry = authFailures.get(ip);
+    if (!entry) return 0;
+    if (entry.blockedUntil > now) return Math.ceil((entry.blockedUntil - now) / 1000);
+    if (now - entry.windowStart >= 60_000) authFailures.delete(ip);
+    return 0;
+  }
+  function recordAuthFailure(ip, now) {
+    if (authFailures.size > 10_000) {
+      for (const [key, entry] of authFailures) {
+        if (entry.blockedUntil <= now && now - entry.windowStart >= 60_000) authFailures.delete(key);
+      }
+    }
+    const entry = authFailures.get(ip);
+    if (!entry || now - entry.windowStart >= 60_000) {
+      authFailures.set(ip, { count: 1, windowStart: now, blockedUntil: 0 });
+      return;
+    }
+    entry.count++;
+    if (entry.count >= 10) entry.blockedUntil = now + 60_000;
+  }
 
   function log(event) {
     try { logger?.info?.(JSON.stringify(event)); } catch { /* logging must never fail a request */ }
@@ -47,8 +71,15 @@ export function createGateway({
       }));
       return send(res, ready ? 200 : 503, { ready, checks });
     }
+    const clientIp = req.socket?.remoteAddress ?? 'unknown';
+    const authWait = authRetryAfter(clientIp, clock());
+    if (authWait) return send(res, 429, { error: 'Too many failed authentication attempts' }, { 'Retry-After': String(authWait) });
     const account = authenticate(req.headers.authorization);
-    if (!account) return send(res, 401, { error: 'Unauthorized' });
+    if (!account) {
+      recordAuthFailure(clientIp, clock());
+      return send(res, 401, { error: 'Unauthorized' });
+    }
+    authFailures.delete(clientIp);
     accountKey = account.key;
     if (req.method === 'GET' && req.url === '/metrics') {
       return account.admin ? send(res, 200, { ...metrics, active }) : send(res, 403, { error: 'Forbidden' });

@@ -3,6 +3,7 @@ package com.forgeprom.studio.core.jobs
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.forgeprom.studio.core.ai.readBoundedString
 import com.forgeprom.studio.core.security.ApiKeyStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -66,7 +67,7 @@ class SceneJobWorker(
                         retryOrFail(store, jobId, promptId)
                     }
                 }
-                val data = JSONObject(response.body?.string().orEmpty())
+                val data = JSONObject(response.body.readBoundedString())
                 when (data.optString("status")) {
                     "done" -> {
                         val content = extractContent(data)

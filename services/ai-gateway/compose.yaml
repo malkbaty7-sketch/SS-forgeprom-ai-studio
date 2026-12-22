@@ -4,6 +4,10 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      # داخل الحاوية فقط؛ النشر على المضيف مقيد بـ127.0.0.1 أدناه، وTLS عند الوكيل العكسي.
+      HOST: "0.0.0.0"
+      ALLOW_PUBLIC_BIND: "1"
     # يُنشر على المضيف المحلي فقط؛ ضع وكيلاً عكسياً يُنهي TLS أمامه.
     ports:
       - "127.0.0.1:8080:8080"

@@ -49,9 +49,13 @@ interface ProviderExecutionTransport {
  * - Never logs API keys.
  */
 class ProviderConnector(
+    // بوابة موافقة السحابة لاختبارات الاتصال/التوليد القصير (SEC-01).
+    // الافتراضي مغلق: أي إنشاء دون ربط صريح بالإعدادات لا يرسل شيئاً.
+    private val cloudConsent: suspend () -> Boolean = { false },
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
+        .callTimeout(180, TimeUnit.SECONDS)
         .followRedirects(false)
         .followSslRedirects(false)
         .build()
@@ -67,6 +71,7 @@ class ProviderConnector(
         connection: ProviderConnection,
         apiKey: String
     ): AuthCheckResult = withContext(Dispatchers.IO) {
+        if (!cloudConsent()) return@withContext consentBlockedResult()
         val urlErr = EndpointPolicy.validateBaseUrl(connection.baseUrl)
         if (urlErr != null) {
             return@withContext AuthCheckResult(false, ConnectionHealth.PROTOCOL_ERROR, urlErr)
@@ -96,7 +101,7 @@ class ProviderConnector(
 
         runCatching {
             client.newCall(request).execute().use { resp ->
-                val body = resp.body?.string().orEmpty()
+                val body = resp.body.readBoundedString()
                 if (!resp.isSuccessful) {
                     val kind = ProviderErrorClassifier.classifyHttp(resp.code, body.take(400))
                     return@use AuthCheckResult(
@@ -132,6 +137,7 @@ class ProviderConnector(
         apiKey: String,
         model: String
     ): AuthCheckResult = withContext(Dispatchers.IO) {
+        if (!cloudConsent()) return@withContext consentBlockedResult()
         runCatching {
             val reply = generate(
                 connection = connection.copy(enabled = true),
@@ -245,7 +251,7 @@ class ProviderConnector(
                 }
             }
             client.newCall(httpReq).execute().use { resp ->
-                val raw = resp.body?.string().orEmpty()
+                val raw = resp.body.readBoundedString()
                 if (!resp.isSuccessful) {
                     val kind = ProviderErrorClassifier.classifyHttp(resp.code, raw.take(400))
                     throw ProviderCallException(kind, resp.code, "${kind.defaultMessageAr} (HTTP ${resp.code})")
@@ -300,7 +306,7 @@ class ProviderConnector(
         }
         val httpReq = buildRequest(connection, apiKey, effectiveModel, request, stream = false)
         client.newCall(httpReq).execute().use { resp ->
-            val body = resp.body?.string().orEmpty()
+            val body = resp.body.readBoundedString()
             if (!resp.isSuccessful) {
                 val kind = ProviderErrorClassifier.classifyHttp(resp.code, body.take(500))
                 throw ProviderCallException(kind, resp.code, "${kind.defaultMessageAr} (HTTP ${resp.code})")
@@ -323,7 +329,7 @@ class ProviderConnector(
         val httpReq = buildRequest(connection, apiKey, effectiveModel, request, stream = true)
         client.newCall(httpReq).execute().use { resp ->
             if (!resp.isSuccessful) {
-                val body = resp.body?.string().orEmpty()
+                val body = resp.body.readBoundedString()
                 val kind = ProviderErrorClassifier.classifyHttp(resp.code, body.take(500))
                 throw ProviderCallException(kind, resp.code, "${kind.defaultMessageAr} (HTTP ${resp.code})")
             }
@@ -331,7 +337,7 @@ class ProviderConnector(
                 ?: throw ProviderCallException(ProviderFailureKind.PROTOCOL_INCOMPATIBLE)
             val full = StringBuilder()
             while (!source.exhausted()) {
-                val line = source.readUtf8Line() ?: break
+                val line = source.readBoundedUtf8Line() ?: break
                 if (!line.startsWith("data:")) continue
                 val payload = line.substring(5).trim()
                 if (payload == "[DONE]") break
@@ -341,7 +347,7 @@ class ProviderConnector(
                     ProviderProtocol.ANTHROPIC -> StreamingProtocol.anthropicText(payload)
                 }
                 if (delta.isNotEmpty()) {
-                    full.append(delta)
+                    full.appendBounded(delta)
                     emit(GenerationEvent.TextDelta(delta))
                 }
             }
@@ -351,6 +357,12 @@ class ProviderConnector(
             emit(GenerationEvent.Completed(full.toString()))
         }
     }.flowOn(Dispatchers.IO)
+
+    private fun consentBlockedResult() = AuthCheckResult(
+        ok = false,
+        health = ConnectionHealth.UNTESTED,
+        messageAr = "موافقة السحابة غير ممنوحة — فعّلها من الإعدادات قبل اختبار الاتصال، فالاختبار يرسل مفتاحك إلى المزوّد."
+    )
 
     private fun validateBeforeCall(connection: ProviderConnection, apiKey: String) {
         if (!connection.enabled) {

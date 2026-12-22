@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -36,7 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.forgeprom.studio.core.AppContainer
-import com.forgeprom.studio.core.settings.CustomPromptTemplate
 import com.forgeprom.studio.domain.PromptTemplates
 import com.forgeprom.studio.ui.components.GlassNoticeTone
 import com.forgeprom.studio.ui.components.LiquidBentoCard
@@ -49,7 +47,6 @@ import com.forgeprom.studio.ui.components.liquidGlassTextFieldColors
 import com.forgeprom.studio.ui.i18n.Text as LocalizedText
 import com.forgeprom.studio.ui.theme.LiquidGlassTheme
 import com.forgeprom.studio.ui.theme.LiquidMeshBackground
-import com.forgeprom.studio.ui.theme.LocalLiquidPalette
 
 enum class TemplateCategory(val labelAr: String) {
     ALL("الكل"),
