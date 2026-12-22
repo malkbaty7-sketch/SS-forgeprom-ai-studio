@@ -67,7 +67,7 @@ object DemoProject {
                 subjectEn = "a camel caravan crossing golden dunes at sunset",
                 duration = ClipDuration.S10,
                 shot = ShotType.WIDE,
-                camera = CameraMove.TRACKING_SIDE,
+                camera = CameraMove.DOLLY_TRACK,
                 era = EraSetting.DESERT_CARAVAN,
                 light = SceneLight.DUSK,
                 voiceoverAr = "وحملت القوافل اسم اليمن إلى العالم"
