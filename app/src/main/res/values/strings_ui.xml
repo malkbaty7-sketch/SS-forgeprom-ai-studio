@@ -736,4 +736,14 @@
     <string name="ui720">"جرّب «توليد» بفكرتك: راجع الأسئلة المؤثرة واختر حزمة منصة إن أردت."</string>
     <string name="ui721">"افتح صانع برومبتات الفيديو: ستجد لوحة حلقة وبطاقة شخصية جاهزتين للتجربة."</string>
     <string name="ui722">"كل شيء محلي دون إنترنت؛ السحابة لا تعمل إلا بموافقتك الصريحة من المحركات."</string>
+    <string name="ui723">"بحث داخل الكتاب"</string>
+    <string name="ui724">"بحث محلي"</string>
+    <string name="ui725">"ملاحظة للإشارة"</string>
+    <string name="ui726">"إشارة مرجعية هنا"</string>
+    <string name="ui727">"الإشارات والملاحظات"</string>
+    <string name="ui728">"حذف الإشارة"</string>
+    <string name="ui729">"تغيير نوع العنصر"</string>
+    <string name="ui730">"إضافة عنصر يدويًا"</string>
+    <string name="ui731">"نسخ رموز التصميم التقريبية"</string>
+    <string name="ui732">"ما يغادر جهازك فعلًا الآن"</string>
 </resources>

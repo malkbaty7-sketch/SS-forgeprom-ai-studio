@@ -8,11 +8,12 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
- * قاعدة البيانات المحلية — Room، الإصدار 6.
+ * قاعدة البيانات المحلية — Room، الإصدار 7.
  * v2 أضاف سجل الإصدارات؛ v3 أضاف محادثات المشروع؛ v4 يضيف الكتب وأجزاءها؛
  * v5 يضيف حقول التحليل المنظم لجدول image_analyses؛
  * v6 (v1.8) يضيف بطاقات الشخصيات ولوحات الحلقات السينمائية وفهارس
- * مفاتيح الربط والترتيب التي تثبت الاستعلامات الحاجة إليها.
+ * مفاتيح الربط والترتيب التي تثبت الاستعلامات الحاجة إليها؛
+ * v7 (v2.0) يضيف إشارات وملاحظات الكتب المحلية.
  */
 @Database(
     entities = [
@@ -27,11 +28,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ProjectMessageEntity::class,
         StoryBookEntity::class,
         StoryBookPartEntity::class,
+        StoryBookBookmarkEntity::class,
         CinematicCharacterEntity::class,
         CinematicEpisodeEntity::class,
         CinematicShotEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class ForgepromDatabase : RoomDatabase() {
@@ -190,9 +192,30 @@ abstract class ForgepromDatabase : RoomDatabase() {
                 "ON `prompt_versions` (`promptId`, `createdAt`)"
         )
 
+        /**
+         * v7 — جدول إشارات كتب جديد فقط؛ لا مساس بأي صف قائم.
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                BOOKMARK_V7_STATEMENTS.forEach { db.execSQL(it) }
+            }
+        }
+
+        internal val BOOKMARK_V7_STATEMENTS = listOf(
+            "CREATE TABLE IF NOT EXISTS `story_book_bookmarks` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`bookId` TEXT NOT NULL, `partIndex` INTEGER NOT NULL, " +
+                "`charOffset` INTEGER NOT NULL, `note` TEXT NOT NULL, " +
+                "`excerpt` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`bookId`) REFERENCES `story_books`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE)",
+            "CREATE INDEX IF NOT EXISTS `index_story_book_bookmarks_bookId` " +
+                "ON `story_book_bookmarks` (`bookId`)"
+        )
+
         fun build(context: Context): ForgepromDatabase =
             Room.databaseBuilder(context, ForgepromDatabase::class.java, "forgeprom.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
     }

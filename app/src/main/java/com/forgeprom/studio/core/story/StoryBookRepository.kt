@@ -4,7 +4,9 @@ import androidx.room.withTransaction
 import com.forgeprom.studio.core.data.ForgepromDatabase
 import com.forgeprom.studio.core.data.StoryBookDao
 import com.forgeprom.studio.core.data.StoryBookEntity
+import com.forgeprom.studio.core.data.StoryBookBookmarkEntity
 import com.forgeprom.studio.core.data.StoryBookPartEntity
+import com.forgeprom.studio.domain.BookSearch
 import com.forgeprom.studio.core.util.StoryBookParts
 import java.util.UUID
 
@@ -72,6 +74,30 @@ class StoryBookRepository(
 
     suspend fun loadText(bookId: String): String =
         dao.partsOnce(bookId).joinToString("\n") { it.content }
+
+    // v2.0 — بحث محلي بسياق وإشارات؛ لا يغادر النص الجهاز.
+    suspend fun search(bookId: String, query: String): List<BookSearch.Hit> =
+        BookSearch.search(loadParts(bookId), query)
+
+    fun bookmarks(bookId: String) = dao.bookmarks(bookId)
+
+    suspend fun addBookmark(
+        bookId: String,
+        partIndex: Int,
+        charOffset: Int,
+        note: String,
+        excerpt: String
+    ): Long = dao.insertBookmark(
+        StoryBookBookmarkEntity(
+            bookId = bookId,
+            partIndex = partIndex.coerceAtLeast(1),
+            charOffset = charOffset.coerceAtLeast(0),
+            note = note.trim().take(1000),
+            excerpt = excerpt.trim().take(500)
+        )
+    )
+
+    suspend fun deleteBookmark(id: Long) = dao.deleteBookmark(id)
 
     suspend fun delete(bookId: String) = dao.deleteBook(bookId)
     suspend fun rename(bookId: String, title: String) = dao.rename(bookId, title.trim().take(200))

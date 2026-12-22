@@ -6,7 +6,9 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.forgeprom.studio.core.AppContainer
+import com.forgeprom.studio.core.data.StoryBookBookmarkEntity
 import com.forgeprom.studio.core.data.StoryBookEntity
+import com.forgeprom.studio.domain.BookSearch
 import com.forgeprom.studio.core.util.EpubBook
 import com.forgeprom.studio.core.util.PdfExcerpt
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +28,10 @@ class StoryBooksViewModel(private val container: AppContainer) : ViewModel() {
         val error: String? = null,
         val message: String? = null,
         val openBook: StoryBookEntity? = null,
-        val openText: String = ""
+        val openText: String = "",
+        val searchHits: List<BookSearch.Hit> = emptyList(),
+        val searching: Boolean = false,
+        val bookmarks: List<StoryBookBookmarkEntity> = emptyList()
     )
 
     private val _state = MutableStateFlow(State())
@@ -85,7 +90,9 @@ class StoryBooksViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun openBook(book: StoryBookEntity) {
-        _state.value = _state.value.copy(openBook = book, openText = "")
+        _state.value = _state.value.copy(
+            openBook = book, openText = "", searchHits = emptyList(), bookmarks = emptyList()
+        )
         viewModelScope.launch {
             try {
                 val text = withContext(Dispatchers.IO) { container.storyBooks.loadText(book.id) }
@@ -98,7 +105,83 @@ class StoryBooksViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun closeBook() { _state.value = _state.value.copy(openBook = null, openText = "") }
+    fun closeBook() {
+        _state.value = _state.value.copy(
+            openBook = null, openText = "", searchHits = emptyList(), bookmarks = emptyList()
+        )
+    }
+
+    /** بحث محلي داخل الكتاب المفتوح بسياق وترتيب صلة؛ بلا شبكة. */
+    fun searchOpenBook(query: String) {
+        val book = _state.value.openBook ?: return
+        if (query.isBlank()) {
+            _state.value = _state.value.copy(searchHits = emptyList())
+            return
+        }
+        _state.value = _state.value.copy(searching = true)
+        viewModelScope.launch {
+            try {
+                val hits = withContext(Dispatchers.Default) {
+                    container.storyBooks.search(book.id, query)
+                }
+                if (_state.value.openBook?.id == book.id) {
+                    _state.value = _state.value.copy(searchHits = hits, searching = false)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.value = _state.value.copy(searching = false, error = "تعذّر البحث داخل الكتاب.")
+            }
+        }
+    }
+
+    fun loadBookmarks() {
+        val book = _state.value.openBook ?: return
+        viewModelScope.launch {
+            container.storyBooks.bookmarks(book.id)
+                .catch { /* الإشارات تحسين محلي؛ فشلها لا يغلق الكتاب */ }
+                .collect { marks ->
+                    if (_state.value.openBook?.id == book.id) {
+                        _state.value = _state.value.copy(bookmarks = marks)
+                    }
+                }
+        }
+    }
+
+    fun addBookmark(hit: BookSearch.Hit, note: String) {
+        val book = _state.value.openBook ?: return
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    container.storyBooks.addBookmark(
+                        bookId = book.id,
+                        // أجزاء الكتاب مخزنة بترقيم يبدأ من 1، والبحث بترقيم قائمة من 0.
+                        partIndex = hit.partIndex + 1,
+                        charOffset = hit.matchStartInSnippet,
+                        note = note,
+                        excerpt = hit.snippet
+                    )
+                }
+                _state.value = _state.value.copy(message = "حُفظت الإشارة محليًا.")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.value = _state.value.copy(error = "تعذّر حفظ الإشارة.")
+            }
+        }
+    }
+
+    fun deleteBookmark(id: Long) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { container.storyBooks.deleteBookmark(id) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.value = _state.value.copy(error = "تعذّر حذف الإشارة.")
+            }
+        }
+    }
 
     fun delete(bookId: String) {
         viewModelScope.launch {

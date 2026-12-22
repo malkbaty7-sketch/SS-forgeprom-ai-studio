@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
@@ -84,7 +85,9 @@ import com.forgeprom.studio.core.ai.LocalImageAnalyzer
 import com.forgeprom.studio.core.ai.OcrBlock
 import com.forgeprom.studio.core.ai.PaletteColor
 import com.forgeprom.studio.core.ai.UiAnalysisMerger
+import com.forgeprom.studio.core.ai.UiAnalysisEditor
 import com.forgeprom.studio.core.ai.UiAnalysisResult
+import com.forgeprom.studio.core.ai.UiElementType
 import com.forgeprom.studio.core.ai.UiCodeSkeleton
 import com.forgeprom.studio.core.ai.UiElement
 import com.forgeprom.studio.core.ai.generationContext
@@ -442,20 +445,39 @@ fun ImageScreen(
         onUseAnalysis()
     }
 
+    // v2.0 — تحرير عناصر محلي كامل؛ هيكل Compose يُعاد توليده من المعدّل.
     fun updateElementText(elementId: String, text: String) {
         val current = uiState ?: return
-        val updated = current.copy(
-            elements = current.elements.map { element ->
-                if (element.id == elementId) element.copy(text = text) else element
-            }
-        )
+        val updated = UiAnalysisEditor.renameElement(current, elementId, text)
         uiState = updated
         result = updated.toImageAnalysisResult()
     }
 
+    fun cycleElementType(elementId: String) {
+        val current = uiState ?: return
+        val element = current.elements.firstOrNull { it.id == elementId } ?: return
+        val types = listOf(
+            UiElementType.BUTTON, UiElementType.TEXT, UiElementType.HEADING,
+            UiElementType.TEXT_FIELD, UiElementType.CARD, UiElementType.IMAGE,
+            UiElementType.ICON, UiElementType.CHIP, UiElementType.LIST_ITEM
+        )
+        val next = types[(types.indexOf(element.type) + 1).mod(types.size)]
+        val updated = UiAnalysisEditor.retypeElement(current, elementId, next)
+        uiState = updated
+        result = updated.toImageAnalysisResult()
+    }
+
+    fun addManualElement() {
+        val current = uiState ?: return
+        val updated = UiAnalysisEditor.addElement(current)
+        uiState = updated
+        result = updated.toImageAnalysisResult()
+        selectedElementId = updated.elements.lastOrNull()?.id
+    }
+
     fun deleteElement(elementId: String) {
         val current = uiState ?: return
-        val updated = current.copy(elements = current.elements.filterNot { it.id == elementId })
+        val updated = UiAnalysisEditor.deleteElement(current, elementId)
         uiState = updated
         result = updated.toImageAnalysisResult()
         if (selectedElementId == elementId) selectedElementId = null
@@ -599,6 +621,8 @@ fun ImageScreen(
                                     selectedElementId = selectedElementId,
                                     onSelectElement = { selectedElementId = it },
                                     onUpdateElementText = ::updateElementText,
+                                    onCycleElementType = ::cycleElementType,
+                                    onAddElement = ::addManualElement,
                                     onDeleteElement = ::deleteElement
                                 )
                             }
@@ -634,6 +658,21 @@ fun ImageScreen(
                                         label = if (showCode) "إخفاء هيكل Compose" else "معاينة هيكل Compose المقترح",
                                         icon = Icons.Rounded.Code,
                                         onClick = { showCode = !showCode },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                if (currentUi != null) {
+                                    LiquidGlassActionButton(
+                                        label = "نسخ رموز التصميم التقريبية",
+                                        icon = Icons.Outlined.ContentCopy,
+                                        onClick = {
+                                            clipboard.setText(
+                                                AnnotatedString(
+                                                    UiAnalysisEditor.designTokensMarkdown(currentUi)
+                                                )
+                                            )
+                                            toast.showSuccess("نُسخت رموز التصميم التقريبية")
+                                        },
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                 }
@@ -1194,6 +1233,8 @@ private fun DetectedElementsReviewCard(
     selectedElementId: String?,
     onSelectElement: (String?) -> Unit,
     onUpdateElementText: (String, String) -> Unit,
+    onCycleElementType: (String) -> Unit,
+    onAddElement: () -> Unit,
     onDeleteElement: (String) -> Unit
 ) {
     val palette = LocalLiquidPalette.current
@@ -1264,6 +1305,12 @@ private fun DetectedElementsReviewCard(
                                 colors = liquidGlassTextFieldColors(),
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            LiquidGlassActionButton(
+                                label = "تغيير نوع العنصر",
+                                icon = Icons.Outlined.Edit,
+                                onClick = { onCycleElementType(element.id) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         } else if (!element.text.isNullOrBlank()) {
                             LocalizedText(
                                 text = "النص: ${element.text}",
@@ -1274,6 +1321,12 @@ private fun DetectedElementsReviewCard(
                     }
                 }
             }
+            LiquidGlassActionButton(
+                label = "إضافة عنصر يدويًا",
+                icon = Icons.Rounded.AddPhotoAlternate,
+                onClick = onAddElement,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

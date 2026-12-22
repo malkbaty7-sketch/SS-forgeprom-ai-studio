@@ -74,4 +74,20 @@ interface StoryBookDao {
 
     @Query("UPDATE story_books SET title = :title, updatedAt = :now WHERE id = :id")
     suspend fun rename(id: String, title: String, now: Long = System.currentTimeMillis())
+
+    // v2.0 — إشارات وملاحظات محلية على أجزاء الكتاب.
+    @Query("SELECT * FROM story_book_bookmarks WHERE bookId = :bookId ORDER BY partIndex ASC, charOffset ASC, id ASC")
+    fun bookmarks(bookId: String): Flow<List<StoryBookBookmarkEntity>>
+
+    @Query("SELECT * FROM story_book_bookmarks ORDER BY bookId ASC, partIndex ASC, charOffset ASC, id ASC")
+    suspend fun allBookmarksOnce(): List<StoryBookBookmarkEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertBookmark(bookmark: StoryBookBookmarkEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertBookmarks(bookmarks: List<StoryBookBookmarkEntity>)
+
+    @Query("DELETE FROM story_book_bookmarks WHERE id = :id")
+    suspend fun deleteBookmark(id: Long)
 }

@@ -176,4 +176,28 @@ class BackupCodecTest {
         assertFalse(decoded.projects.isNotEmpty())
         assertTrue(decoded.isEmpty)
     }
+
+    @Test
+    fun bookBookmarksRoundTripAndOldFilesWithoutThemStillParse() {
+        val document = BackupDocument(
+            exportedAt = "2026-12-23T00:00:00Z",
+            storyBooks = listOf(BackupStoryBook(id = "book-1", title = "كتاب")),
+            storyBookBookmarks = listOf(
+                BackupStoryBookBookmark(
+                    bookId = "book-1", partIndex = 2, charOffset = 40,
+                    note = "راجع هنا", excerpt = "مقتطف", createdAt = 123L
+                )
+            )
+        )
+        val restored = BackupDocument.fromJson(document.toJson())
+        assertEquals(1, restored.storyBookBookmarks.size)
+        assertEquals("راجع هنا", restored.storyBookBookmarks.single().note)
+        assertEquals(2, restored.storyBookBookmarks.single().partIndex)
+
+        // ملف قديم بلا حقل الإشارات يبقى مقروءًا بإشارات فارغة.
+        val old = BackupDocument.fromJson(
+            "{\"format\":\"forgeprom.backup\",\"version\":3,\"exportedAt\":\"x\"}"
+        )
+        assertTrue(old.storyBookBookmarks.isEmpty())
+    }
 }

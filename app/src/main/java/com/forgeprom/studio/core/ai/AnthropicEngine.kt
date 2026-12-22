@@ -9,12 +9,10 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /**
  * Anthropic Messages provider, added through the same consent/key boundary as
@@ -25,13 +23,7 @@ class AnthropicEngine(private val apiKeyStore: ApiKeyStore) : AiEngine {
     override val label = "Anthropic Claude (سحابي اختياري)"
     override val isLocal = false
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
-        .callTimeout(180, TimeUnit.SECONDS)
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .build()
+    private val client = ProviderHttp.client(readSeconds = 120, callSeconds = 180)
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
     override suspend fun status(settings: AppSettings): EngineStatus {

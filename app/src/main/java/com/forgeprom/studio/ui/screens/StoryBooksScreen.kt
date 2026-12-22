@@ -285,16 +285,107 @@ fun StoryBooksScreen(container: AppContainer, viewModel: StoryBooksViewModel) {
     }
 
     state.openBook?.let { book ->
+        var query by remember(book.id) { mutableStateOf("") }
+        var note by remember(book.id) { mutableStateOf("") }
+        LaunchedEffect(book.id) { viewModel.loadBookmarks() }
         AlertDialog(
             onDismissRequest = viewModel::closeBook,
             title = { LocalizedText(book.title) },
             text = {
-                if (state.openText.isBlank()) ScreenNotice("جارٍ فتح الأجزاء…", loading = true)
-                else Column(
-                    Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())
-                ) { LocalizedText(state.openText) }
+                Column(
+                    Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // v2.0 — بحث محلي بسياق وإشارات؛ النص لا يغادر الجهاز.
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it.take(200) },
+                        label = { LocalizedText("بحث داخل الكتاب") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { viewModel.searchOpenBook(query) },
+                            enabled = query.isNotBlank() && !state.searching,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { LocalizedText("بحث محلي") }
+                        if (state.searchHits.isNotEmpty()) {
+                            LocalizedText(
+                                "${state.searchHits.size} نتيجة مرتبة بالصلة",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = note,
+                        onValueChange = { note = it.take(1000) },
+                        label = { LocalizedText("ملاحظة للإشارة") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    state.searchHits.forEach { hit ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(
+                                Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                LocalizedText(
+                                    "الجزء ${hit.partIndex + 1} · ${hit.occurrences} مطابقة",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                LocalizedText(
+                                    hit.snippet,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                OutlinedButton(
+                                    onClick = { viewModel.addBookmark(hit, note) },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) { LocalizedText("إشارة مرجعية هنا") }
+                            }
+                        }
+                    }
+                    if (state.bookmarks.isNotEmpty()) {
+                        LocalizedText(
+                            "الإشارات والملاحظات",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        state.bookmarks.forEach { mark ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(
+                                    Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    LocalizedText(
+                                        "الجزء ${mark.partIndex}" +
+                                            if (mark.note.isNotBlank()) " · ${mark.note}" else "",
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                    if (mark.excerpt.isNotBlank()) LocalizedText(
+                                        mark.excerpt,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 3
+                                    )
+                                    OutlinedButton(
+                                        onClick = { viewModel.deleteBookmark(mark.id) },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) { LocalizedText("حذف الإشارة") }
+                                }
+                            }
+                        }
+                    }
+                    if (state.openText.isBlank()) ScreenNotice("جارٍ فتح الأجزاء…", loading = true)
+                    else LocalizedText(state.openText)
+                }
             },
-            confirmButton = { TextButton(onClick = viewModel::closeBook) { LocalizedText("إغلاق") } }
+            confirmButton = {
+                TextButton(
+                    onClick = viewModel::closeBook,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { LocalizedText("إغلاق") }
+            }
         )
     }
 }

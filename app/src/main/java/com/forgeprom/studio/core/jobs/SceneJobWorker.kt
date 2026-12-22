@@ -3,6 +3,7 @@ package com.forgeprom.studio.core.jobs
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.forgeprom.studio.core.ai.ProviderHttp
 import com.forgeprom.studio.core.ai.readBoundedString
 import com.forgeprom.studio.core.security.ApiKeyStore
 import com.forgeprom.studio.core.settings.SettingsStore
@@ -10,10 +11,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /**
  * يتابع مهمة مشهد أُرسلت إلى طابور البوابة أثناء إغلاق التطبيق.
@@ -28,14 +27,7 @@ class SceneJobWorker(
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .callTimeout(45, TimeUnit.SECONDS)
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .retryOnConnectionFailure(false)
-        .build()
+    private val client = ProviderHttp.client(readSeconds = 30, callSeconds = 45)
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val jobId = inputData.getString(KEY_JOB) ?: return@withContext Result.failure()

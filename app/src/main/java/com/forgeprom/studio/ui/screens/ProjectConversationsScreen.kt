@@ -370,6 +370,15 @@ fun ProjectChatScreen(
             )
         }
 
+        state.lastReceiptSummary?.let { receipt ->
+            Text(
+                receipt,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+            )
+        }
+
         state.failoverNotice?.let { notice ->
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),

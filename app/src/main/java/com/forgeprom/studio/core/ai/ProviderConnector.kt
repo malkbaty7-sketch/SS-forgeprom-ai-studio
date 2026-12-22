@@ -12,7 +12,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /** Result of a lightweight authentication + model-list check (no generation credit consumed). */
 data class AuthCheckResult(
@@ -52,13 +51,7 @@ class ProviderConnector(
     // بوابة موافقة السحابة لاختبارات الاتصال/التوليد القصير (SEC-01).
     // الافتراضي مغلق: أي إنشاء دون ربط صريح بالإعدادات لا يرسل شيئاً.
     private val cloudConsent: suspend () -> Boolean = { false },
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
-        .callTimeout(180, TimeUnit.SECONDS)
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .build()
+    private val client: OkHttpClient = ProviderHttp.client()
 ) : ProviderExecutionTransport {
 
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
@@ -71,7 +64,10 @@ class ProviderConnector(
         connection: ProviderConnection,
         apiKey: String
     ): AuthCheckResult = withContext(Dispatchers.IO) {
-        if (!cloudConsent()) return@withContext consentBlockedResult()
+        // عنوان محلي على الجهاز لا يحتاج موافقة سحابة؛ غيره محجوب دونها.
+        if (!ProviderHttp.isLocalEndpoint(connection.baseUrl) && !cloudConsent()) {
+            return@withContext consentBlockedResult()
+        }
         val urlErr = EndpointPolicy.validateBaseUrl(connection.baseUrl)
         if (urlErr != null) {
             return@withContext AuthCheckResult(false, ConnectionHealth.PROTOCOL_ERROR, urlErr)
@@ -137,7 +133,9 @@ class ProviderConnector(
         apiKey: String,
         model: String
     ): AuthCheckResult = withContext(Dispatchers.IO) {
-        if (!cloudConsent()) return@withContext consentBlockedResult()
+        if (!ProviderHttp.isLocalEndpoint(connection.baseUrl) && !cloudConsent()) {
+            return@withContext consentBlockedResult()
+        }
         runCatching {
             val reply = generate(
                 connection = connection.copy(enabled = true),
@@ -367,7 +365,13 @@ class ProviderConnector(
         messageAr = "موافقة السحابة غير ممنوحة — فعّلها من الإعدادات قبل اختبار الاتصال، فالاختبار يرسل مفتاحك إلى المزوّد."
     )
 
-    private fun validateBeforeCall(connection: ProviderConnection, apiKey: String) {
+    private suspend fun validateBeforeCall(connection: ProviderConnection, apiKey: String) {
+        // v2.0 — دفاع في العمق: الموافقة تُفحص هنا أيضًا لا عند المستدعي
+        // فقط، فلا يغادر محتوى إلى مضيف سحابي إن نسي مسارٌ ما البوابة.
+        // العنوان المحلي على الجهاز نفسه مستثنى: لا يغادر المحتوى الجهاز.
+        if (!ProviderHttp.isLocalEndpoint(connection.baseUrl) && !cloudConsent()) {
+            throw ProviderCallException(ProviderFailureKind.CONSENT_REQUIRED)
+        }
         if (!connection.enabled) {
             throw ProviderCallException(ProviderFailureKind.DISABLED_CONNECTION)
         }
