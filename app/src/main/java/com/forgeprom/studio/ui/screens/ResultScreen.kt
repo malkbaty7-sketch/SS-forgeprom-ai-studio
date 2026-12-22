@@ -84,7 +84,6 @@ import com.forgeprom.studio.ui.components.LiquidGlassIconButton
 import com.forgeprom.studio.ui.components.LiquidTopMenuButton
 import com.forgeprom.studio.ui.components.LiquidGlassNoticeBanner
 import com.forgeprom.studio.ui.components.LiquidGlassSecondaryButton
-import com.forgeprom.studio.ui.components.LiquidGlassSurface
 import com.forgeprom.studio.ui.components.LiquidPillTab
 import com.forgeprom.studio.ui.components.ScreenNotice
 import com.forgeprom.studio.ui.components.liquidGlassTextFieldColors
@@ -233,7 +232,7 @@ fun ResultScreen(
                         .padding(bottom = 28.dp)
                         .shadow(20.dp, RoundedCornerShape(30.dp))
                         .clip(RoundedCornerShape(30.dp))
-                        .background(Color.White)
+                        .background(palette.glassSurface)
                         .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 46.dp)
                 ) {
                     Row(
@@ -249,13 +248,13 @@ fun ResultScreen(
                                 modifier = Modifier
                                     .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFFF3F1FA)),
+                                    .background(palette.inactivePillBg),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.AutoFixHigh,
                                     contentDescription = null,
-                                    tint = Color(0xFF2B1354),
+                                    tint = palette.primaryText,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -263,7 +262,7 @@ fun ResultScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 LocalizedText(
                                     text = uiState.title,
-                                    color = Color(0xFF19152E),
+                                    color = palette.primaryText,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 2,
@@ -271,7 +270,7 @@ fun ResultScreen(
                                 )
                                 LocalizedText(
                                     text = uiState.dateLabel,
-                                    color = Color(0xFF7B7694),
+                                    color = palette.secondaryText,
                                     style = MaterialTheme.typography.labelSmall
                                 )
                             }
@@ -290,13 +289,13 @@ fun ResultScreen(
                             Icon(
                                 imageVector = Icons.Outlined.ContentCopy,
                                 contentDescription = "نسخ",
-                                tint = Color(0xFF296CE0)
+                                tint = palette.actionBlue
                             )
                         }
                     }
 
                     Spacer(Modifier.height(16.dp))
-                    HorizontalDivider(color = Color(0xFFECE9F5))
+                    HorizontalDivider(color = palette.glassBorderBottom)
                     Spacer(Modifier.height(16.dp))
 
                     when (selectedTab) {
@@ -309,15 +308,15 @@ fun ResultScreen(
                                     minLines = 10,
                                     shape = RoundedCornerShape(18.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
-                                        focusedTextColor = Color(0xFF25213B),
-                                        unfocusedTextColor = Color(0xFF25213B),
-                                        focusedContainerColor = Color(0xFFF8F6FD),
-                                        unfocusedContainerColor = Color(0xFFF8F6FD),
-                                        focusedBorderColor = Color(0xFF296CE0),
-                                        unfocusedBorderColor = Color(0xFFDCD5EE),
-                                        focusedLabelColor = Color(0xFF296CE0),
-                                        unfocusedLabelColor = Color(0xFF6B6685),
-                                        cursorColor = Color(0xFF296CE0)
+                                        focusedTextColor = palette.primaryText,
+                                        unfocusedTextColor = palette.primaryText,
+                                        focusedContainerColor = palette.glassSurface,
+                                        unfocusedContainerColor = palette.glassSurface,
+                                        focusedBorderColor = palette.actionBlue,
+                                        unfocusedBorderColor = palette.glassBorderBottom,
+                                        focusedLabelColor = palette.actionBlue,
+                                        unfocusedLabelColor = palette.secondaryText,
+                                        cursorColor = palette.actionBlue
                                     ),
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -327,7 +326,7 @@ fun ResultScreen(
                                         text = uiState.generatedPrompt.ifBlank {
                                             "صمم واجهة أندرويد بنمط الزجاج السائل (Liquid Glass) مع تدرج كحلي وبنفسجي عميق..."
                                         },
-                                        color = Color(0xFF25213B),
+                                        color = palette.primaryText,
                                         style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 26.sp)
                                     )
                                 }
@@ -372,8 +371,8 @@ fun ResultScreen(
                         .height(54.dp)
                         .shadow(12.dp, CircleShape)
                         .clip(CircleShape)
-                        .background(Color.White)
-                        .border(5.dp, Color(0xFF3E456B), CircleShape)
+                        .background(palette.activePillBg)
+                        .border(5.dp, palette.actionBlue, CircleShape)
                         .clickable(
                             role = Role.Button,
                             onClickLabel = if (uiState.isSaved) "تم الحفظ" else "حفظ في المشاريع"
@@ -389,12 +388,12 @@ fun ResultScreen(
                             Icons.Rounded.BookmarkAdd
                         },
                         contentDescription = null,
-                        tint = Color(0xFF19152E),
+                        tint = palette.activePillText,
                         modifier = Modifier.size(20.dp)
                     )
                     LocalizedText(
                         text = if (uiState.isSaved) "تم الحفظ" else "حفظ في المشاريع",
-                        color = Color(0xFF19152E),
+                        color = palette.activePillText,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -413,6 +412,7 @@ private fun ResultQualityContent(
     score: Int,
     notes: List<String>
 ) {
+    val palette = LocalLiquidPalette.current
     val safeScore = score.coerceIn(0, 100)
     val scoreColor = when {
         safeScore >= 85 -> Color(0xFF138A6E)
@@ -452,13 +452,13 @@ private fun ResultQualityContent(
         Column(modifier = Modifier.weight(1f)) {
             LocalizedText(
                 text = qualityLabel,
-                color = Color(0xFF19152E),
+                color = palette.primaryText,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
             LocalizedText(
                 text = "الدرجة محسوبة من فحص الأقسام الفعلية للموجّه",
-                color = Color(0xFF6B6685),
+                color = palette.secondaryText,
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -468,7 +468,7 @@ private fun ResultQualityContent(
         Spacer(Modifier.height(14.dp))
         LocalizedText(
             text = "لا ملاحظات إضافية متاحة.",
-            color = Color(0xFF6B6685),
+            color = palette.secondaryText,
             style = MaterialTheme.typography.bodyMedium
         )
     } else {
@@ -487,7 +487,7 @@ private fun ResultQualityContent(
                 Spacer(Modifier.width(8.dp))
                 LocalizedText(
                     text = note,
-                    color = Color(0xFF312C4A),
+                    color = palette.primaryText,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f)
                 )

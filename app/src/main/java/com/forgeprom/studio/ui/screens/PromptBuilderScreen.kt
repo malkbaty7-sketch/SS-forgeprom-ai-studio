@@ -1,7 +1,6 @@
 package com.forgeprom.studio.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -25,7 +23,6 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Tune
@@ -70,7 +67,6 @@ import com.forgeprom.studio.ui.i18n.Text as LocalizedText
 import com.forgeprom.studio.ui.state.GenerationViewModel
 import com.forgeprom.studio.ui.theme.LiquidGlassTheme
 import com.forgeprom.studio.ui.theme.LiquidMeshBackground
-import com.forgeprom.studio.ui.theme.LocalLiquidPalette
 import kotlinx.coroutines.launch
 
 enum class PromptOutputType(

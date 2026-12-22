@@ -37,6 +37,9 @@ class OpenAiCompatEngine(
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
+        .callTimeout(180, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
 
     private val jobsClient = client.newBuilder()
@@ -97,7 +100,7 @@ class OpenAiCompatEngine(
                     .post(body.toString().toRequestBody(jsonMedia))
                     .build()
                 client.newCall(httpRequest).execute().use { resp ->
-                    val text = resp.body?.string() ?: ""
+                    val text = resp.body.readBoundedString()
                     require(resp.isSuccessful) { "فشل الطلب (HTTP " + resp.code + ")" }
                     JSONObject(text)
                         .getJSONArray("choices")
@@ -151,13 +154,13 @@ class OpenAiCompatEngine(
             val source = requireNotNull(resp.body).source()
             val full = StringBuilder()
             while (!source.exhausted()) {
-                val line = source.readUtf8Line() ?: break
+                val line = source.readBoundedUtf8Line() ?: break
                 if (!line.startsWith("data:")) continue
                 val data = line.substring(5).trim()
                 if (StreamingProtocol.openAiDone(data)) break
                 val text = StreamingProtocol.openAiText(data)
                 if (text.isNotEmpty()) {
-                    full.append(text)
+                    full.appendBounded(text)
                     emit(GenerationEvent.TextDelta(text))
                 }
             }
@@ -183,7 +186,7 @@ class OpenAiCompatEngine(
             .post(payload.toString().toRequestBody(jsonMedia)).build()
         val id = jobsClient.newCall(submit).execute().use { response ->
             require(response.code == 202) { "تعذر إرسال المهمة (HTTP ${response.code})" }
-            JSONObject(response.body?.string().orEmpty()).getString("id")
+            JSONObject(response.body.readBoundedString()).getString("id")
         }
         require(id.matches(Regex("[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")))
         // تُسجَّل المهمة فوراً كي يستأنفها عامل الخلفية إن أُغلق التطبيق.
@@ -199,7 +202,7 @@ class OpenAiCompatEngine(
             delay(2000)
             val data = jobsClient.newCall(status).execute().use { response ->
                 require(response.isSuccessful) { "تعذر الاستعلام عن المهمة (HTTP ${response.code})" }
-                JSONObject(response.body?.string().orEmpty())
+                JSONObject(response.body.readBoundedString())
             }
             when (data.getString("status")) {
                 "done" -> {
@@ -236,7 +239,7 @@ class OpenAiCompatEngine(
                     else -> "تعذّر البحث الآن. حاول مرة أخرى."
                 }
             }
-            JSONObject(response.body?.string().orEmpty()).getJSONArray("results")
+            JSONObject(response.body.readBoundedString()).getJSONArray("results")
         }
     }
 
@@ -251,7 +254,7 @@ class OpenAiCompatEngine(
             .header("Authorization", "Bearer $key").build()
         jobsClient.newBuilder().callTimeout(20, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw BillingHttpException(response.code)
-            JSONObject(response.body?.string().orEmpty()).getJSONArray("invoices").also { invoices ->
+            JSONObject(response.body.readBoundedString()).getJSONArray("invoices").also { invoices ->
                 for (i in 0 until invoices.length()) invoices.getJSONObject(i)
             }
         }
@@ -269,7 +272,7 @@ class OpenAiCompatEngine(
             .header("Authorization", "Bearer $key").build()
         jobsClient.newBuilder().callTimeout(20, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw UsageHttpException(response.code)
-            JSONObject(response.body?.string().orEmpty()).getJSONArray("days").also { days ->
+            JSONObject(response.body.readBoundedString()).getJSONArray("days").also { days ->
                 for (i in 0 until days.length()) days.getJSONObject(i)
             }
         }
@@ -298,7 +301,7 @@ class OpenAiCompatEngine(
                 jobsClient.newBuilder().callTimeout(45, TimeUnit.SECONDS).build()
                     .newCall(request.build()).execute().use { response ->
                         require(response.isSuccessful) { "HTTP ${response.code}" }
-                        JSONObject(response.body?.string().orEmpty())
+                        JSONObject(response.body.readBoundedString())
                     }
             }
         }

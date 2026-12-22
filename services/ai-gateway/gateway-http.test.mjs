@@ -94,3 +94,15 @@ test('billing HTTP endpoint restricts issuance, isolates accounts, and reads upd
   assert.equal(paid.status, 'paid');
   assert.equal(paid.amountPaid, 1250);
 });
+
+test('failed authentication attempts are rate limited per IP', async t => {
+  const request = await client(t);
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await request('GET', '/metrics', null)).status, 401);
+  }
+  const blocked = await request('GET', '/metrics', null);
+  assert.equal(blocked.status, 429);
+  assert.ok(Number(blocked.retryAfter) > 0);
+  // حتى الرمز الصحيح يُحظر مؤقتاً من الـIP نفسه أثناء الحظر
+  assert.equal((await request('GET', '/metrics', 'admin')).status, 429);
+});

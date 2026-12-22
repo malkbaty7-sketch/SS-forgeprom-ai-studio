@@ -37,6 +37,7 @@ import com.forgeprom.studio.domain.QualityReportData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** جلسة التوليد الحالية بين الشاشات (analysis → result) */
@@ -67,7 +68,9 @@ class AppContainer(context: Context) {
     val settings: SettingsStore = SettingsStore(context)
     val apiKeys: ApiKeyStore = ApiKeyStore(context)
     val providerConnections: ProviderConnectionStore = ProviderConnectionStore(context, apiKeys)
-    val providerConnector: ProviderConnector = ProviderConnector()
+    val providerConnector: ProviderConnector = ProviderConnector(
+        cloudConsent = { settings.settings.first().cloudConsent }
+    )
     val providerMetrics: ProviderMetricsStore = ProviderMetricsStore(context)
     val dailyUsage: DailyUsageTracker = DailyUsageTracker(context)
     val continuityStore: ContinuityStore = ContinuityStore(context)

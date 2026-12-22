@@ -18,6 +18,7 @@ object Destinations {
     const val TEMPLATES = "templates"
     const val STORY_BOOKS = "story-books"
     const val PROVIDERS = "providers"
+    const val CINEMATIC = "cinematic"
 
     const val PROJECT_DETAIL = "project/{id}"
     fun projectDetail(id: Long) = "project/" + id

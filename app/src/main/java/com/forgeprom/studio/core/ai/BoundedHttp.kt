@@ -1,0 +1,43 @@
+package com.forgeprom.studio.core.ai
+
+import okhttp3.ResponseBody
+import okio.BufferedSource
+import java.io.IOException
+import java.nio.charset.Charset
+
+/**
+ * حدود ذاكرة لردود المزودين (SEC-05): مزود معطوب أو خبيث لا يجب أن يجمّد
+ * الهاتف أو يقتل العملية برد ضخم أو سطر بث لا نهائي.
+ */
+internal const val MAX_PROVIDER_BODY_BYTES: Long = 2L * 1024 * 1024
+internal const val MAX_STREAM_LINE_BYTES: Long = 1024L * 1024
+internal const val MAX_STREAM_TEXT_CHARS: Int = 2_000_000
+
+/** يقرأ جسم الرد كاملاً لكن بسقف بايتات صارم؛ يتجاوزه خطأ لا ذاكرة منهارة. */
+internal fun ResponseBody?.readBoundedString(maxBytes: Long = MAX_PROVIDER_BODY_BYTES): String {
+    if (this == null) return ""
+    val charset: Charset = contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
+    val source = source()
+    val buffer = okio.Buffer()
+    var total = 0L
+    while (true) {
+        val read = source.read(buffer, 8192L)
+        if (read == -1L) break
+        total += read
+        if (total > maxBytes) {
+            throw IOException("رد المزوّد أكبر من الحد المسموح (${maxBytes / 1024} KiB) — أُوقف التحميل حمايةً للذاكرة.")
+        }
+    }
+    return buffer.readString(charset)
+}
+
+/** سطر SSE واحد بسقف طول؛ السطر الأطول يرمي EOFException فيُعامل كخطأ بروتوكول. */
+internal fun BufferedSource.readBoundedUtf8Line(): String? = readUtf8Line(MAX_STREAM_LINE_BYTES)
+
+/** يلحق قطعة بث مع سقف إجمالي للنص المجمّع. */
+internal fun StringBuilder.appendBounded(delta: String): StringBuilder {
+    if (length + delta.length > MAX_STREAM_TEXT_CHARS) {
+        throw IOException("نص البث تجاوز الحد المسموح ($MAX_STREAM_TEXT_CHARS حرف) — أُوقف حمايةً للذاكرة.")
+    }
+    return append(delta)
+}

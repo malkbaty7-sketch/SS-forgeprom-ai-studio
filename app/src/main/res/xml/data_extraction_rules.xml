@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Android 12+: نستبعد من النسخ السحابي والانتقال بين الأجهزة:
-  قاعدة المشاريع، والمفاتيح المشفرة، والمسودات غير المحفوظة.
-  النسخ الاحتياطي الصريح من داخل التطبيق (JSON) يبقى متاحاً بيد المستخدم.
+  Android 12+: لا يغادر الجهاز عبر النسخ السحابي أو الانتقال بين الأجهزة:
+  قاعدة المشاريع، المفاتيح والحساب المشفرة، المسودات، ذاكرة المحادثة،
+  Story Bible وملاحظات المشاهد ونتائج المهام، القوالب المخصصة، بيانات
+  اتصالات المزودين ومقاييسهم واستهلاكهم، وإعدادات DataStore بما فيها
+  موافقة السحابة (لا تُورث لجهاز جديد). يبقى فقط تفضيل اللغة.
+  النسخ الاحتياطي الصريح من داخل التطبيق (JSON) يبقى بيد المستخدم.
 -->
 <data-extraction-rules>
     <cloud-backup>
@@ -10,15 +13,33 @@
         <exclude domain="database" path="forgeprom.db-wal" />
         <exclude domain="database" path="forgeprom.db-shm" />
         <exclude domain="sharedpref" path="forgeprom_secure_keys.xml" />
-        <exclude domain="sharedpref" path="forgeprom_editor_drafts.xml" />
         <exclude domain="sharedpref" path="forgeprom_local_account.xml" />
+        <exclude domain="sharedpref" path="forgeprom_editor_drafts.xml" />
+        <exclude domain="sharedpref" path="forgeprom_continuity.xml" />
+        <exclude domain="sharedpref" path="forgeprom_story_bible.xml" />
+        <exclude domain="sharedpref" path="story_notes.xml" />
+        <exclude domain="sharedpref" path="pending_scene_jobs.xml" />
+        <exclude domain="sharedpref" path="forgeprom_custom_templates.xml" />
+        <exclude domain="sharedpref" path="forgeprom_provider_hub.xml" />
+        <exclude domain="sharedpref" path="forgeprom_provider_metrics.xml" />
+        <exclude domain="sharedpref" path="forgeprom_daily_usage.xml" />
+        <exclude domain="file" path="datastore/forgeprom_settings.preferences_pb" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="database" path="forgeprom.db" />
         <exclude domain="database" path="forgeprom.db-wal" />
         <exclude domain="database" path="forgeprom.db-shm" />
         <exclude domain="sharedpref" path="forgeprom_secure_keys.xml" />
-        <exclude domain="sharedpref" path="forgeprom_editor_drafts.xml" />
         <exclude domain="sharedpref" path="forgeprom_local_account.xml" />
+        <exclude domain="sharedpref" path="forgeprom_editor_drafts.xml" />
+        <exclude domain="sharedpref" path="forgeprom_continuity.xml" />
+        <exclude domain="sharedpref" path="forgeprom_story_bible.xml" />
+        <exclude domain="sharedpref" path="story_notes.xml" />
+        <exclude domain="sharedpref" path="pending_scene_jobs.xml" />
+        <exclude domain="sharedpref" path="forgeprom_custom_templates.xml" />
+        <exclude domain="sharedpref" path="forgeprom_provider_hub.xml" />
+        <exclude domain="sharedpref" path="forgeprom_provider_metrics.xml" />
+        <exclude domain="sharedpref" path="forgeprom_daily_usage.xml" />
+        <exclude domain="file" path="datastore/forgeprom_settings.preferences_pb" />
     </device-transfer>
 </data-extraction-rules>

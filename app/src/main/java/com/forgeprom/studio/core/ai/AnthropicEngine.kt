@@ -28,6 +28,9 @@ class AnthropicEngine(private val apiKeyStore: ApiKeyStore) : AiEngine {
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
+        .callTimeout(180, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
@@ -50,7 +53,7 @@ class AnthropicEngine(private val apiKeyStore: ApiKeyStore) : AiEngine {
             runCatching {
                 val response = execute(body(request, stream = false), stream = false)
                 val root = response.use { resp ->
-                    val text = resp.body?.string().orEmpty()
+                    val text = resp.body.readBoundedString()
                     require(resp.isSuccessful) { providerError(resp.code) }
                     JSONObject(text)
                 }
@@ -71,11 +74,11 @@ class AnthropicEngine(private val apiKeyStore: ApiKeyStore) : AiEngine {
             val source = requireNotNull(resp.body).source()
             val full = StringBuilder()
             while (!source.exhausted()) {
-                val line = source.readUtf8Line() ?: break
+                val line = source.readBoundedUtf8Line() ?: break
                 if (!line.startsWith("data:")) continue
                 val text = StreamingProtocol.anthropicText(line.substring(5).trim())
                 if (text.isNotEmpty()) {
-                    full.append(text)
+                    full.appendBounded(text)
                     emit(GenerationEvent.TextDelta(text))
                 }
             }

@@ -617,19 +617,10 @@ fun LiquidGlassIconButton(
 ) {
     val colors = LiquidGlassTheme.colors
     val localizedDesc = translate(contentDescription)
+    // هدف لمس 48dp على الأقل (Material/WCAG) مع بقاء الشكل البصري بحجمه.
     Box(
         modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(
-                containerTint?.copy(alpha = if (colors.isDark) 0.24f else 0.14f)
-                    ?: colors.glassChip
-            )
-            .border(
-                width = 0.9.dp,
-                brush = LiquidGlassTheme.specularBorderBrush(colors, accentTint = containerTint),
-                shape = CircleShape
-            )
+            .size(maxOf(size, 48.dp))
             .graphicsLayer { alpha = if (enabled) 1f else 0.42f }
             .semantics { this.contentDescription = localizedDesc }
             .clickable(
@@ -639,12 +630,28 @@ fun LiquidGlassIconButton(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(size * 0.48f)
-        )
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(
+                    containerTint?.copy(alpha = if (colors.isDark) 0.24f else 0.14f)
+                        ?: colors.glassChip
+                )
+                .border(
+                    width = 0.9.dp,
+                    brush = LiquidGlassTheme.specularBorderBrush(colors, accentTint = containerTint),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(size * 0.48f)
+            )
+        }
     }
 }
 
@@ -670,7 +677,7 @@ fun LiquidGlassActionButton(
     val shape = CircleShape
     Box(
         modifier = modifier
-            .heightIn(min = if (compact) 40.dp else 48.dp)
+            .heightIn(min = 48.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -1336,7 +1343,7 @@ fun LiquidGlassFloatingBar(
                             }
                             Text(
                                 text = item.label,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = tint,
                                 textAlign = TextAlign.Center,
