@@ -122,7 +122,7 @@ object ClarifyingQuestions {
             )
         }
 
-        if (!has("لغة", "لغتين", "english", "ترجمة")) {
+        if (!has("لغة", "لغتين", "english", "ترجمة", "عربية", "عربي", "إنجليزية", "انجليزية")) {
             questions += ClarifyingQuestion(
                 id = "language",
                 textAr = "ما لغة واجهة التطبيق؟",
