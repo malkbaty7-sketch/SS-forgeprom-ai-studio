@@ -7,7 +7,12 @@ data class QueuedSceneJob(
     val jobId: String,
     val promptId: Long,
     val title: String,
-    val savedAt: Long
+    val savedAt: Long,
+    /**
+     * SEC-02 — عنوان البوابة المعياري وقت إنشاء المهمة. فارغ في المهام
+     * المحفوظة قبل v1.7، وتلك لا تُتابَع شبكياً (انظر SceneJobGate).
+     */
+    val gatewayOrigin: String = ""
 )
 
 /** مشهد اكتمل في الخلفية وينتظر إدراجه في المحرر. */
@@ -33,7 +38,8 @@ object SceneJobCodec {
             "jobId" to job.jobId,
             "promptId" to job.promptId,
             "title" to job.title.take(MAX_TITLE_CHARS),
-            "savedAt" to job.savedAt
+            "savedAt" to job.savedAt,
+            "gatewayOrigin" to job.gatewayOrigin
         )
     )
 
@@ -49,7 +55,8 @@ object SceneJobCodec {
                 jobId = jobId,
                 promptId = promptId,
                 title = ((root["title"] as? String) ?: "").take(MAX_TITLE_CHARS),
-                savedAt = (root["savedAt"] as? Number)?.toLong() ?: 0L
+                savedAt = (root["savedAt"] as? Number)?.toLong() ?: 0L,
+                gatewayOrigin = (root["gatewayOrigin"] as? String)?.trim().orEmpty()
             )
         }.getOrNull()
     }

@@ -154,7 +154,9 @@ class AiEngineManager(
     private val neuralEngine: LocalNeuralEngine,
     private val localEngine: LocalRulesEngine = LocalRulesEngine(),
     private val geminiEngine: GeminiEngine = GeminiEngine(apiKeyStore),
-    private val openAiEngine: OpenAiCompatEngine = OpenAiCompatEngine(apiKeyStore),
+    private val openAiEngine: OpenAiCompatEngine = OpenAiCompatEngine(
+        apiKeyStore, cloudConsent = { settingsStore.settings.first().cloudConsent }
+    ),
     private val anthropicEngine: AnthropicEngine = AnthropicEngine(apiKeyStore)
 ) {
     fun allEngines(): List<AiEngine> =

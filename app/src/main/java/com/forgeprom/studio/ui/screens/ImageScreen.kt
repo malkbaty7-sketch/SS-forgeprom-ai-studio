@@ -835,7 +835,7 @@ private fun ImageAnalysisOptionsCard(
             )
 
             LocalizedText(
-                text = "التحليل المحلي لا يرسل الصورة. أي تحليل سحابي يتطلب موافقتك الصريحة من الإعدادات.",
+                text = "التحليل المحلي لا يرسل الصورة. أي تحليل سحابي يتطلب موافقتك الصريحة من الإعدادات، وقبل الإرسال تُعاد ترميز الصورة وتُنقّى من بيانات EXIF (الموقع والجهاز).",
                 color = palette.secondaryText,
                 style = MaterialTheme.typography.labelSmall
             )
@@ -1403,7 +1403,7 @@ private fun ImageFeatureStatusCard() {
         elevation = GlassElevation.UltraThin
     ) {
         LocalizedText(
-            text = "التحليل السحابي يرسل الصورة إلى المزوّد المحدد فقط بعد موافقتك الصريحة. التحليل المحلي لا يرسل الصورة، ومخرجاته وصف تقريبي للاستلهام وليست كوداً أصلياً.",
+            text = "التحليل السحابي يرسل الصورة إلى المزوّد المحدد فقط بعد موافقتك الصريحة، وبعد إعادة ترميزها وتنقيتها من بيانات EXIF (الموقع والجهاز). التحليل المحلي لا يرسل الصورة، ومخرجاته وصف تقريبي للاستلهام وليست كوداً أصلياً.",
             color = colors.textSecondary,
             style = MaterialTheme.typography.bodySmall
         )
