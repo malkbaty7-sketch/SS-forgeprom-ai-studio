@@ -124,9 +124,12 @@ class GeminiEngine(private val apiKeyStore: ApiKeyStore) : AiEngine {
             runCatching {
                 val key = apiKeyStore.geminiKey()
                 require(key.isNotBlank()) { "مفتاح Gemini غير مضبوط" }
-                val base64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+                // SEC-08 — الأصل لا يغادر الجهاز: إعادة ترميز من البكسلات
+                // وتنقية EXIF، ونوع MIME من الناتج المنقّى لا من الأصل.
+                val sanitized = CloudImageSanitizer.sanitize(bytes)
+                val base64 = android.util.Base64.encodeToString(sanitized.bytes, android.util.Base64.NO_WRAP)
                 val parts = JSONArray()
-                    .put(JSONObject().put("inline_data", JSONObject().put("mime_type", mime).put("data", base64)))
+                    .put(JSONObject().put("inline_data", JSONObject().put("mime_type", sanitized.mime).put("data", base64)))
                     .put(JSONObject().put("text", imageInstruction(note)))
                 // R24 — إخراج منظم كامل عبر Structured Output؛ التحليل المشترك يتحقق من المخطط
                 val body = JSONObject()

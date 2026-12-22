@@ -5,6 +5,8 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.forgeprom.studio.core.ai.readBoundedString
 import com.forgeprom.studio.core.security.ApiKeyStore
+import com.forgeprom.studio.core.settings.SettingsStore
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -17,6 +19,8 @@ import java.util.concurrent.TimeUnit
  * يتابع مهمة مشهد أُرسلت إلى طابور البوابة أثناء إغلاق التطبيق.
  *
  * لا يعيد إرسال التوليد أبداً (قد يكون مدفوعاً) — يستعلم عن الحالة فقط.
+ * SEC-02: قبل كل طلب يتحقق من بقاء موافقة السحابة ومن مطابقة عنوان
+ * البوابة الحالي لعنوان إنشاء المهمة، ويتوقف نهائياً عند أي اختلاف.
  * عند الاكتمال يحفظ النتيجة محلياً ويُشعر المستخدم إن سمح النظام.
  */
 class SceneJobWorker(
@@ -43,6 +47,15 @@ class SceneJobWorker(
         }
 
         val keys = ApiKeyStore(applicationContext)
+        // SEC-02 — قبل أي طلب شبكة: موافقة سحابة قائمة وعنوان بوابة
+        // مطابق لعنوان إنشاء المهمة، وإلا توقف نهائي دون إرسال شيء.
+        val consent = runCatching {
+            SettingsStore(applicationContext).settings.first().cloudConsent
+        }.getOrDefault(false)
+        val decision = SceneJobGate.decide(consent, job.gatewayOrigin, keys.openAiBaseUrl())
+        if (decision != SceneJobGate.Decision.PROCEED) {
+            return@withContext failTerminal(store, jobId, promptId)
+        }
         val base = runCatching { keys.openAiBaseUrl().trimEnd('/').toHttpUrl() }.getOrNull()
             ?: return@withContext failTerminal(store, jobId, promptId)
         if (!base.isHttps || base.username.isNotEmpty() || base.password.isNotEmpty() ||

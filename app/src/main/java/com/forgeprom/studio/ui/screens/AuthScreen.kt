@@ -26,7 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.forgeprom.studio.ui.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -179,7 +179,7 @@ fun AuthScreen(
                 }
                 Text("Forgeprom", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
                 Text(
-                    if (mode == AuthMode.SIGN_UP) "أنشئ حساباً محلياً للمتابعة" else "سجّل الدخول إلى حسابك المحلي",
+                    if (mode == AuthMode.SIGN_UP) "أنشئ ملف تعريف محلياً للمتابعة" else "سجّل الدخول إلى ملفك المحلي",
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center
                 )
@@ -187,7 +187,7 @@ fun AuthScreen(
                 if (!hasAccount && mode == AuthMode.SIGN_UP) {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                         Text(
-                            "لا يوجد حساب محفوظ بعد على هذا الجهاز. أنشئ حسابك الأول للبدء؛ بيانات الحساب لا تُرسل إلى الإنترنت.",
+                            "لا يوجد ملف تعريف محلي محفوظ بعد على هذا الجهاز. أنشئ ملفك المحلي الأول للبدء؛ بياناته لا تُرسل إلى الإنترنت وليست حساباً سحابياً.",
                             modifier = Modifier.padding(14.dp),
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             style = MaterialTheme.typography.bodyMedium
@@ -283,7 +283,7 @@ fun AuthScreen(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "الحساب محلي واختياري على هذا الجهاز؛ عند تسجيل الدخول تُحفظ جلستك تلقائياً فلا تحتاج لإعادة الدخول في كل مرة.",
+                    "هذا ملف تعريف محلي اختياري على هذا الجهاز فقط، وليس حساباً سحابياً: لا يُرسل بريدك أو كلمة مرورك إلى أي خادم، ولا يزامن بياناتك ولا يستعيدها إن فقدت الجهاز. عند تسجيل الدخول تُحفظ جلستك تلقائياً فلا تحتاج لإعادة الدخول في كل مرة.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center

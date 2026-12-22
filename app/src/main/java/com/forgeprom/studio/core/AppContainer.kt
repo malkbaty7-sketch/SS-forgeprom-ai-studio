@@ -95,7 +95,10 @@ class AppContainer(context: Context) {
         localEngine = LocalRulesEngine(),
         neuralEngine = neuralEngine,
         geminiEngine = GeminiEngine(apiKeys),
-        openAiEngine = OpenAiCompatEngine(apiKeys, pendingScenes),
+        openAiEngine = OpenAiCompatEngine(
+            apiKeys, pendingScenes,
+            cloudConsent = { settings.settings.first().cloudConsent }
+        ),
         anthropicEngine = AnthropicEngine(apiKeys)
     )
     // Cloud capabilities are explicit local-first defaults. A provider can be

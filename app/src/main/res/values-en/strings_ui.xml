@@ -36,7 +36,7 @@
     <string name="ui036">"Approve and generate the prompt"</string>
     <string name="ui037">"Your data exceeds the backup file limit (8 MB). "</string>
     <string name="ui038">"Archive some projects or delete what you don\'t need, then try again."</string>
-    <string name="ui039">"Backup created. Keep the file somewhere safe."</string>
+    <string name="ui039">"Unencrypted backup created. Keep the file somewhere safe."</string>
     <string name="ui040">"Could not write to the selected file. Try another location."</string>
     <string name="ui041">"Could not create the backup. Try again."</string>
     <string name="ui042">"Could not read the file, or it exceeds the maximum size (8 MB)."</string>
@@ -665,4 +665,11 @@
     <string name="ui649">"Celebratory"</string>
     <string name="ui650">"Mysterious"</string>
     <string name="ui651">"Intimate and warm"</string>
+    <string name="ui652">"Local analysis never sends the image. Any cloud analysis requires your explicit consent in Settings, and before sending, the image is re-encoded and stripped of EXIF data (location and device)."</string>
+    <string name="ui653">"Cloud analysis sends the image only to the selected provider and only after your explicit consent, after re-encoding it and stripping EXIF data (location and device). Local analysis never sends the image, and its output is an approximate description for inspiration, not original code."</string>
+    <string name="ui654">"Note: the backup file is not encrypted — anyone who gets the file can read your project text. Keep it somewhere safe that you trust."</string>
+    <string name="ui655">"This is an optional local profile on this device only, not a cloud account: your email and password are never sent to any server, and it does not sync or recover your data if you lose the device. Once signed in, your session is kept so you do not sign in every time."</string>
+    <string name="ui656">"No local profile is saved on this device yet. Create your first local profile to begin; its data is never sent to the internet and it is not a cloud account."</string>
+    <string name="ui657">"Create a local profile to continue"</string>
+    <string name="ui658">"Sign in to your local profile"</string>
 </resources>

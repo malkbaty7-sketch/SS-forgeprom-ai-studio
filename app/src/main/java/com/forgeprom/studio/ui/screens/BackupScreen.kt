@@ -86,7 +86,7 @@ fun BackupScreen(container: AppContainer) {
                 }
                 val written = withContext(Dispatchers.IO) { UriText.write(context, uri, json) }
                 if (written) {
-                    message = "تم إنشاء النسخة الاحتياطية. احفظ الملف في مكان آمن."
+                    message = "تم إنشاء النسخة الاحتياطية غير المشفرة. احفظ الملف في مكان آمن."
                 } else {
                     fail("تعذّر الكتابة إلى الملف المختار. جرّب موقعاً آخر.")
                 }
@@ -151,6 +151,12 @@ fun BackupScreen(container: AppContainer) {
                     "لا يحتوي مفاتيح API ولا إعدادات الجهاز ولا المسودات غير المحفوظة.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                "تنبيه: ملف النسخة الاحتياطية غير مشفر — أي شخص يصل إلى الملف يستطيع قراءة نصوص مشاريعك. احفظه في مكان آمن تثق به.",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.error
             )
             PrimaryActionButton(
                 enabled = !busy,

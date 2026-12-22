@@ -1,0 +1,71 @@
+Forgeprom Code Studio — Proprietary License (Personal Use)
+============================================================
+
+STATUS / الحالة: DRAFT pending the owner's final approval.
+مسودة بانتظار اعتماد المالك النهائي — هذا النص قابل للتعديل من المالك
+قبل أي توزيع تجاري واسع، ولا يُعدّ اعتماداً نهائياً حتى يوقّعه المالك
+أو ينشره بوصفه الترخيص الرسمي للإصدار.
+
+Copyright (c) 2026 محمد (Forgeprom) — [اسم المالك القانوني الكامل: يُستكمل
+بيد المالك قبل النشر التجاري]. All rights reserved.
+جميع الحقوق محفوظة لصاحب الحق.
+
+1. Grant of personal use / منح الاستعمال الشخصي
+   Subject to this license, the copyright owner grants you a
+   non-exclusive, non-transferable, revocable license to install and use
+   Forgeprom Code Studio on devices you own or control, for your own
+   personal or internal business use, including creating prompts,
+   projects, and exports with it. Content you create with the app is
+   yours; this license claims no rights over your content.
+   يُمنح المستخدم ترخيصاً غير حصري وغير قابل للنقل لاستعمال التطبيق
+   على أجهزته لأغراضه الشخصية أو أعماله الداخلية، والمحتوى الذي ينتجه
+   بالتطبيق ملك له ولا يدّعي هذا الترخيص أي حق فيه.
+
+2. Restrictions / القيود
+   You may not, except where mandatory law permits otherwise:
+   (a) copy, redistribute, resell, rent, lease, or sublicense the app
+       or any part of it, including modified or repackaged builds;
+   (b) reverse engineer, decompile, or disassemble the app, except to
+       the extent that applicable law expressly permits despite this
+       restriction;
+   (c) remove or alter copyright, trademark, or attribution notices;
+   (d) use the Forgeprom name or branding to imply endorsement of
+       another product or service.
+   لا يجوز نسخ التطبيق أو إعادة توزيعه أو بيعه أو تأجيره أو ترخيصه
+   من الباطن، ولا هندسته عكسياً إلا حيث يفرض القانون ذلك صراحة، ولا
+   حذف إشعارات الحقوق، ولا استعمال اسم Forgeprom بما يوحي باعتماد
+   منتج آخر.
+
+3. Commercial redistribution / إعادة التوزيع التجاري
+   Selling or bundling copies of the app itself requires a separate
+   written agreement with the copyright owner. Selling services or
+   content you create using the app (for example prompt packs or
+   production work) is permitted under section 1 and does not require
+   such an agreement, provided you do not redistribute the app.
+   بيع نسخ التطبيق نفسه أو حزمه مع منتج يتطلب اتفاقاً كتابياً منفصلاً
+   مع صاحب الحق. أما بيع خدمات أو محتوى تنتجه باستعمال التطبيق فمسموح
+   بموجب البند 1 ما دمت لا تعيد توزيع التطبيق.
+
+4. Third-party components / مكوّنات الطرف الثالث
+   The app includes third-party open-source components under their own
+   licenses; see THIRD_PARTY_NOTICES.md. Nothing in this license limits
+   your rights under those licenses for those components.
+   يتضمن التطبيق مكوّنات مفتوحة المصدر لطرف ثالث تخضع لتراخيصها؛
+   انظر THIRD_PARTY_NOTICES.md، ولا يقيّد هذا الترخيص حقوقك فيها.
+
+5. No warranty / بلا ضمان
+   THE APP IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED, INCLUDING FITNESS FOR A PARTICULAR PURPOSE. To the
+   maximum extent permitted by law, the copyright owner is not liable
+   for any damages arising from use of the app, including loss of data.
+   Keep your own backups; backup files produced by the app are not
+   encrypted (see PRIVACY.md).
+   يُقدَّم التطبيق «كما هو» دون أي ضمان. احتفظ بنسخك الاحتياطية بنفسك؛
+   ملفات النسخ التي ينتجها التطبيق غير مشفرة (انظر PRIVACY.md).
+
+6. Termination / الإنهاء
+   This license terminates automatically if you breach it. Sections 2,
+   4, and 5 survive termination.
+   ينتهي هذا الترخيص تلقائياً عند الإخلال به، وتبقى البنود 2 و4 و5 سارية.
+
+Owner approval / اعتماد المالك: ____________________  Date / التاريخ: __________

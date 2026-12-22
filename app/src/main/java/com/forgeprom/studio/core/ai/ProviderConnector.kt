@@ -179,7 +179,10 @@ class ProviderConnector(
             if (effectiveModel.isBlank()) {
                 throw ProviderCallException(ProviderFailureKind.MODEL_UNAVAILABLE, message = "لم يُحدَّد معرّف نموذج الرؤية.")
             }
-            val b64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+            // SEC-08 — الأصل لا يغادر الجهاز: إعادة ترميز من البكسلات
+            // وتنقية EXIF، ونوع MIME من الناتج المنقّى لا من الأصل.
+            val sanitized = CloudImageSanitizer.sanitize(bytes)
+            val b64 = android.util.Base64.encodeToString(sanitized.bytes, android.util.Base64.NO_WRAP)
             // R24 — نفس البرومبت المنظم والمحلل المشترك لكل المزودين (بدل التحليل السطري السابق)
             val promptText = UiAnalysisParser.PROMPT +
                 if (note.isNotBlank()) "\nملاحظة المستخدم: " + note.trim() else ""
@@ -191,7 +194,7 @@ class ProviderConnector(
                         .put(
                             JSONObject()
                                 .put("type", "image_url")
-                                .put("image_url", JSONObject().put("url", "data:$mime;base64,$b64"))
+                                .put("image_url", JSONObject().put("url", "data:${sanitized.mime};base64,$b64"))
                         )
                     val body = JSONObject()
                         .put("model", effectiveModel)
@@ -208,7 +211,7 @@ class ProviderConnector(
                         .put(
                             JSONObject().put(
                                 "inlineData",
-                                JSONObject().put("mimeType", mime).put("data", b64)
+                                JSONObject().put("mimeType", sanitized.mime).put("data", b64)
                             )
                         )
                     val body = JSONObject()
@@ -233,7 +236,7 @@ class ProviderConnector(
                                     "source",
                                     JSONObject()
                                         .put("type", "base64")
-                                        .put("media_type", mime)
+                                        .put("media_type", sanitized.mime)
                                         .put("data", b64)
                                 )
                         )

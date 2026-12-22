@@ -558,7 +558,13 @@ private fun SettingsGlassPane(
                     modifier = Modifier.semantics {
                         contentDescription = "السماح بإرسال المحتوى إلى الخدمات السحابية"
                     },
-                    onCheckedChange = { scope.launch { container.settings.setCloudConsent(it) } }
+                    onCheckedChange = { granted ->
+                        scope.launch {
+                            container.settings.setCloudConsent(granted)
+                            // SEC-02 — سحب الموافقة يلغي مهام المشهد المعلّقة فوراً.
+                            if (!granted) container.pendingScenes.cancelAllJobs()
+                        }
+                    }
                 )
             }
         ) {

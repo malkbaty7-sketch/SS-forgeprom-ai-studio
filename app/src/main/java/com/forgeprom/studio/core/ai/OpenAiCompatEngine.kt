@@ -1,6 +1,7 @@
 package com.forgeprom.studio.core.ai
 
 import com.forgeprom.studio.core.jobs.PendingSceneStore
+import com.forgeprom.studio.core.jobs.SceneJobGate
 import com.forgeprom.studio.core.security.ApiKeyStore
 import com.forgeprom.studio.core.settings.AppSettings
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +29,9 @@ internal class UsageHttpException(val status: Int) : java.io.IOException()
  */
 class OpenAiCompatEngine(
     private val apiKeyStore: ApiKeyStore,
-    private val pendingScenes: PendingSceneStore? = null
+    private val pendingScenes: PendingSceneStore? = null,
+    /** SEC-02 — فحص موافقة حي قبل إرسال مهمة الطابور وقبل كل استعلام عنها. مرفوض افتراضياً. */
+    private val cloudConsent: suspend () -> Boolean = { false }
 ) : AiEngine {
     override val id = "cloud.openai_compat"
     override val label = "متوافق OpenAI (سحابي اختياري)"
@@ -181,6 +184,11 @@ class OpenAiCompatEngine(
         val base = apiKeyStore.openAiBaseUrl().trimEnd('/').toHttpUrl()
         require(base.isHttps && base.username.isEmpty() && base.password.isEmpty() &&
             base.query == null && base.fragment == null) { "يلزم عنوان HTTPS للبوابة" }
+        val gatewayOrigin = requireNotNull(SceneJobGate.normalizeOrigin(base.toString())) {
+            "يلزم عنوان HTTPS للبوابة"
+        }
+        // SEC-02 — لا إرسال لمهمة طابور دون موافقة سحابة قائمة الآن.
+        require(cloudConsent()) { "موافقة السحابة غير ممنوحة — لم تُرسل المهمة" }
         val jobs = base.newBuilder().addPathSegment("jobs").build()
         val submit = Request.Builder().url(jobs).header("Authorization", "Bearer $key")
             .post(payload.toString().toRequestBody(jsonMedia)).build()
@@ -193,13 +201,23 @@ class OpenAiCompatEngine(
         pendingScenes?.enqueue(
             jobId = id,
             promptId = request.promptId,
-            title = request.instruction.lineSequence().firstOrNull()?.take(80).orEmpty().ifBlank { "مشهد مولّد" }
+            title = request.instruction.lineSequence().firstOrNull()?.take(80).orEmpty().ifBlank { "مشهد مولّد" },
+            gatewayOrigin = gatewayOrigin
         )
         val status = Request.Builder().url(jobs.newBuilder().addPathSegment(id).build())
             .header("Authorization", "Bearer $key").build()
         val deadline = SystemClock.elapsedRealtime() + 120_000
         while (SystemClock.elapsedRealtime() < deadline) {
             delay(2000)
+            // SEC-02 — قبل كل استعلام: سحب الموافقة أو تغيير عنوان
+            // البوابة يوقف المتابعة نهائياً دون أي طلب جديد.
+            val decision = SceneJobGate.decide(
+                cloudConsent(), gatewayOrigin, apiKeyStore.openAiBaseUrl()
+            )
+            if (decision != SceneJobGate.Decision.PROCEED) {
+                pendingScenes?.clearJob(id)
+                error("توقفت متابعة المهمة: سُحبت موافقة السحابة أو تغيّر عنوان البوابة")
+            }
             val data = jobsClient.newCall(status).execute().use { response ->
                 require(response.isSuccessful) { "تعذر الاستعلام عن المهمة (HTTP ${response.code})" }
                 JSONObject(response.body.readBoundedString())
