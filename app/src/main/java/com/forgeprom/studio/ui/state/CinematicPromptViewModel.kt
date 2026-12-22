@@ -4,9 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
 import com.forgeprom.studio.core.AppContainer
+import com.forgeprom.studio.core.data.CinematicEpisodeEntity
 import com.forgeprom.studio.core.data.ProjectEntity
 import com.forgeprom.studio.core.data.PromptEntity
 import com.forgeprom.studio.domain.AspectRatio
+import com.forgeprom.studio.domain.CharacterCard
+import com.forgeprom.studio.domain.EpisodeBoard
+import com.forgeprom.studio.domain.EpisodePackCodec
+import com.forgeprom.studio.domain.StoryboardShot
 import com.forgeprom.studio.domain.CameraMove
 import com.forgeprom.studio.domain.CinematicPack
 import com.forgeprom.studio.domain.CinematicPromptBuilder
@@ -49,6 +54,16 @@ class CinematicPromptViewModel(private val container: AppContainer) : ViewModel(
         val noOnScreenText: Boolean = true,
         val voiceoverAr: String = "",
         val pack: CinematicPack? = null,
+        // v1.8 — بطاقات محفوظة ولوحة لقطات الحلقة
+        val wardrobeEn: String = "",
+        val visualReference: String = "",
+        val characters: List<CharacterCard> = emptyList(),
+        val selectedCharacterId: Long = 0,
+        val episodeTitle: String = "",
+        val targetSeconds: Int = EpisodeBoard.DEFAULT_TARGET_SECONDS,
+        val boardShots: List<StoryboardShot> = emptyList(),
+        val savedEpisodes: List<CinematicEpisodeEntity> = emptyList(),
+        val boardMessage: String? = null,
         val saving: Boolean = false,
         val savedProjectId: Long? = null,
         val error: String? = null
@@ -56,6 +71,41 @@ class CinematicPromptViewModel(private val container: AppContainer) : ViewModel(
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            container.cinematicBoards.characters().collect { cards ->
+                _state.value = _state.value.copy(characters = cards)
+            }
+        }
+        viewModelScope.launch {
+            container.cinematicBoards.episodes().collect { episodes ->
+                _state.value = _state.value.copy(savedEpisodes = episodes)
+            }
+        }
+        // تعبئة من مشهد مكتوب في المحرر إن وُجدت، مرة واحدة.
+        container.session.cinematicPrefill?.let { prefill ->
+            container.session.cinematicPrefill = null
+            _state.value = _state.value.copy(
+                ideaAr = prefill.ideaAr,
+                subjectEn = prefill.subjectEn,
+                subjectEdited = prefill.subjectEn.isNotBlank(),
+                characterNameAr = prefill.characterNameAr,
+                voiceoverAr = prefill.voiceoverAr
+            )
+        }
+    }
+
+    val board: EpisodeBoard
+        get() = EpisodeBoard(
+            title = _state.value.episodeTitle.ifBlank { "حلقة سينمائية" },
+            aspect = _state.value.aspect,
+            targetSeconds = _state.value.targetSeconds,
+            shots = _state.value.boardShots,
+            characters = _state.value.characters.filter { card ->
+                _state.value.boardShots.any { it.characterCardId == card.id }
+            }
+        )
 
     /** أي تعديل بعد التوليد يبطل الحزمة حتى لا تُحفظ نسخة قديمة بصمت. */
     private fun update(transform: (State) -> State) {
@@ -114,7 +164,14 @@ class CinematicPromptViewModel(private val container: AppContainer) : ViewModel(
 
     fun applyTemplate(template: CinematicTemplate) {
         val request = template.request
+        val keep = _state.value
         _state.value = State(
+            characters = keep.characters,
+            selectedCharacterId = keep.selectedCharacterId,
+            episodeTitle = keep.episodeTitle,
+            targetSeconds = keep.targetSeconds,
+            boardShots = keep.boardShots,
+            savedEpisodes = keep.savedEpisodes,
             ideaAr = request.ideaAr,
             subjectEn = request.subjectEn,
             subjectEdited = true,
@@ -201,6 +258,192 @@ class CinematicPromptViewModel(private val container: AppContainer) : ViewModel(
                 _state.value = _state.value.copy(
                     saving = false,
                     error = "تعذّر حفظ المشروع؛ أعد المحاولة"
+                )
+            }
+        }
+    }
+
+    fun onWardrobeChange(value: String) = update {
+        it.copy(wardrobeEn = value.take(CharacterCard.WARDROBE_LIMIT))
+    }
+
+    fun onVisualReferenceChange(value: String) = update {
+        it.copy(visualReference = value.take(CharacterCard.REFERENCE_LIMIT))
+    }
+
+    fun onEpisodeTitleChange(value: String) {
+        _state.value = _state.value.copy(
+            episodeTitle = value.take(EpisodeBoard.TITLE_LIMIT), boardMessage = null
+        )
+    }
+
+    fun onTargetSecondsChange(value: Int) {
+        _state.value = _state.value.copy(
+            targetSeconds = value.coerceIn(10, 3600), boardMessage = null
+        )
+    }
+
+    /** اختيار بطاقة محفوظة يملأ حقول الشخصية بوصفها الحرفي. */
+    fun selectCharacter(card: CharacterCard) = update {
+        it.copy(
+            selectedCharacterId = card.id,
+            characterNameAr = card.nameAr,
+            characterEn = card.promptClause.take(CinematicRequest.CHARACTER_LIMIT),
+            wardrobeEn = card.wardrobeEn,
+            visualReference = card.visualReference,
+            modestDress = card.modestDress
+        )
+    }
+
+    fun saveCharacterCard() {
+        val current = _state.value
+        if (current.characterNameAr.isBlank()) {
+            _state.value = current.copy(boardMessage = "اكتب اسم الشخصية قبل حفظ بطاقتها")
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val id = container.cinematicBoards.saveCharacter(
+                    CharacterCard(
+                        id = current.selectedCharacterId,
+                        nameAr = current.characterNameAr.trim(),
+                        descriptionEn = current.characterEn.trim(),
+                        wardrobeEn = current.wardrobeEn.trim(),
+                        modestDress = current.modestDress,
+                        visualReference = current.visualReference.trim()
+                    )
+                )
+                _state.value = _state.value.copy(
+                    selectedCharacterId = id,
+                    boardMessage = "حُفظت بطاقة الشخصية محليًا"
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.value = _state.value.copy(boardMessage = "تعذّر حفظ بطاقة الشخصية")
+            }
+        }
+    }
+
+    fun deleteCharacterCard(card: CharacterCard) {
+        viewModelScope.launch {
+            container.cinematicBoards.deleteCharacter(card.id)
+            if (_state.value.selectedCharacterId == card.id) {
+                _state.value = _state.value.copy(selectedCharacterId = 0)
+            }
+        }
+    }
+
+    /** إضافة إعدادات اللقطة الحالية إلى اللوحة بحد أقصى 20 لقطة. */
+    fun addCurrentShot() {
+        val current = _state.value
+        if (current.ideaAr.isBlank()) {
+            _state.value = current.copy(boardMessage = "اكتب فكرة اللقطة قبل إضافتها إلى اللوحة")
+            return
+        }
+        if (current.boardShots.size >= EpisodeBoard.MAX_SHOTS) {
+            _state.value = current.copy(boardMessage = "اللوحة ممتلئة: 20 لقطة بحد أقصى")
+            return
+        }
+        val shot = StoryboardShot(
+            ideaAr = current.ideaAr.trim(),
+            subjectEn = current.subjectEn.trim(),
+            characterCardId = current.selectedCharacterId,
+            duration = current.duration,
+            shot = current.shot,
+            camera = current.camera,
+            light = current.light,
+            era = current.era,
+            mood = current.mood,
+            liveMotion = current.liveMotion,
+            modestDress = current.modestDress,
+            noOnScreenText = current.noOnScreenText,
+            voiceoverAr = current.voiceoverAr.trim()
+        )
+        _state.value = current.copy(
+            boardShots = current.boardShots + shot,
+            boardMessage = null
+        )
+    }
+
+    fun removeShot(index: Int) {
+        val shots = _state.value.boardShots.toMutableList()
+        if (index in shots.indices) shots.removeAt(index)
+        _state.value = _state.value.copy(boardShots = shots, boardMessage = null)
+    }
+
+    fun moveShot(index: Int, delta: Int) {
+        val shots = _state.value.boardShots.toMutableList()
+        val target = index + delta
+        if (index in shots.indices && target in shots.indices) {
+            val item = shots.removeAt(index)
+            shots.add(target, item)
+            _state.value = _state.value.copy(boardShots = shots, boardMessage = null)
+        }
+    }
+
+    fun clearBoard() {
+        _state.value = _state.value.copy(boardShots = emptyList(), boardMessage = null)
+    }
+
+    fun saveEpisode() {
+        val current = _state.value
+        if (current.boardShots.isEmpty()) {
+            _state.value = current.copy(boardMessage = "أضف لقطة واحدة على الأقل قبل حفظ الحلقة")
+            return
+        }
+        viewModelScope.launch {
+            try {
+                container.cinematicBoards.saveBoard(board)
+                container.logActivity("cinematic", "حفظ لوحة حلقة: " + board.title)
+                _state.value = _state.value.copy(boardMessage = "حُفظت الحلقة محليًا ودخلت النسخ الاحتياطي")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.value = _state.value.copy(boardMessage = "تعذّر حفظ الحلقة")
+            }
+        }
+    }
+
+    fun loadEpisode(episodeId: Long) {
+        viewModelScope.launch {
+            val loaded = container.cinematicBoards.loadBoard(episodeId) ?: return@launch
+            _state.value = _state.value.copy(
+                episodeTitle = loaded.title,
+                aspect = loaded.aspect,
+                targetSeconds = loaded.targetSeconds,
+                boardShots = loaded.shots,
+                boardMessage = "حُمّلت الحلقة المحفوظة إلى اللوحة"
+            )
+        }
+    }
+
+    fun deleteEpisode(episodeId: Long) {
+        viewModelScope.launch { container.cinematicBoards.deleteEpisode(episodeId) }
+    }
+
+    fun boardMarkdown(): String = EpisodePackCodec.toMarkdown(board)
+
+    fun boardJson(): String = EpisodePackCodec.toJson(board)
+
+    /** استيراد حزمة حلقة JSON؛ يعيد رسالة نجاح أو فشل للعرض. */
+    fun importBoardJson(text: String) {
+        viewModelScope.launch {
+            try {
+                val imported = EpisodePackCodec.fromJson(text)
+                container.cinematicBoards.importBoard(imported)
+                _state.value = _state.value.copy(
+                    episodeTitle = imported.title,
+                    aspect = imported.aspect,
+                    targetSeconds = imported.targetSeconds,
+                    boardShots = imported.shots,
+                    boardMessage = "استُوردت حزمة الحلقة وحُفظت محليًا"
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.value = _state.value.copy(
+                    boardMessage = "الملف ليس حزمة حلقة صالحة من Forgeprom"
                 )
             }
         }

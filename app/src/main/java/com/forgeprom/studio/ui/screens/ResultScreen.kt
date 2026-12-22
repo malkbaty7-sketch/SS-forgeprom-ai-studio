@@ -1,6 +1,5 @@
 package com.forgeprom.studio.ui.screens
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -520,6 +519,7 @@ fun ResultScreen(
     }
 
     val context = LocalContext.current
+    val toast = com.forgeprom.studio.ui.components.LocalLiquidToast.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val generationState = if (viewModel != null) {
@@ -630,7 +630,7 @@ fun ResultScreen(
                     id
                 }
                 container.logActivity("save", "حفظ موجه في مشروع: " + name)
-                Toast.makeText(context, "تم الحفظ في المشروع", Toast.LENGTH_SHORT).show()
+                toast.showSuccess("تم الحفظ في المشروع")
                 isSaved = true
                 onSaved(projectId)
             } catch (e: CancellationException) {
@@ -663,7 +663,7 @@ fun ResultScreen(
         onCopyContent = { text ->
             if (text.isNotBlank()) {
                 clipboard.setText(AnnotatedString(text))
-                Toast.makeText(context, "تم النسخ إلى الحافظة", Toast.LENGTH_SHORT).show()
+                toast.showSuccess("تم النسخ إلى الحافظة")
             }
         },
         onSaveToProject = ::saveToProject,
@@ -685,7 +685,7 @@ fun ResultScreen(
                 saving = saving,
                 saveError = saveError,
                 generationError = generationState?.error,
-                onExport = { format -> export(context, container, promptText, format) }
+                onExport = { format -> export(context, container, promptText, format, toast) }
             )
         }
     )
@@ -837,10 +837,11 @@ private fun export(
     context: android.content.Context,
     container: AppContainer,
     promptText: String,
-    ext: String
+    ext: String,
+    toast: com.forgeprom.studio.ui.components.LiquidToastController
 ) {
     val draft = container.session.draft ?: run {
-        Toast.makeText(context, "لا توجد نتيجة للتصدير.", Toast.LENGTH_SHORT).show()
+        toast.showError("لا توجد نتيجة للتصدير.")
         return
     }
     val draftJson = JSONObject()
@@ -868,6 +869,6 @@ private fun export(
         Exporter.share(context, uri, mime, "مشاركة البرومبت")
         container.logActivity("export", "تصدير برومبت بصيغة " + ext)
     }.onFailure {
-        Toast.makeText(context, "فشل التصدير: " + it.message, Toast.LENGTH_SHORT).show()
+        toast.showError("فشل التصدير: " + it.message)
     }
 }

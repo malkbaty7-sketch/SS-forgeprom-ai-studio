@@ -17,6 +17,10 @@ object Destinations {
     const val PROMPT_LIBRARY = "prompt-library"
     const val TEMPLATES = "templates"
     const val STORY_BOOKS = "story-books"
+    /**
+     * إدارة المزوّدين وجهة فرعية لا تُفتح إلا من وجهة المحركات الواحدة
+     * (MODELS)؛ لا مدخل مستقل لها من القوائم أو الشاشات الأخرى.
+     */
     const val PROVIDERS = "providers"
     const val CINEMATIC = "cinematic"
 

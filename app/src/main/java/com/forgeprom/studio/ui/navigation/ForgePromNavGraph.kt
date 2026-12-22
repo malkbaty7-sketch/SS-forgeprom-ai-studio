@@ -126,7 +126,7 @@ fun ForgePromNavGraph(
                 onAnalyzed = { navController.navigate(Destinations.ANALYSIS) },
                 onGenerated = { navController.navigate(Destinations.RESULT) },
                 onBack = { navController.popBackStack() },
-                onOpenProviders = { navController.navigate(Destinations.PROVIDERS) },
+                onOpenProviders = { onSelectTab(Destinations.MODELS) },
                 onConsumeSeed = onConsumePromptSeed
             )
         }
@@ -175,7 +175,7 @@ fun ForgePromNavGraph(
                 onOpenPromptLibrary = { navController.navigate(Destinations.PROMPT_LIBRARY) },
                 onOpenTemplates = { navController.navigate(Destinations.TEMPLATES) },
                 onOpenStoryBooks = { navController.navigate(Destinations.STORY_BOOKS) },
-                onOpenProviders = { navController.navigate(Destinations.PROVIDERS) },
+                onOpenProviders = { onSelectTab(Destinations.MODELS) },
                 onOpenSettings = { onSelectTab(Destinations.SETTINGS) },
                 bottomBarClearance = glassBottomClearance
             )
@@ -251,7 +251,8 @@ fun ForgePromNavGraph(
                 container = container,
                 viewModel = editorViewModel,
                 promptId = promptId,
-                onDone = { navController.popBackStack() }
+                onDone = { navController.popBackStack() },
+                onOpenCinematic = { navController.navigate(Destinations.CINEMATIC) }
             )
         }
 

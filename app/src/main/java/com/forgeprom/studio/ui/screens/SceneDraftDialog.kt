@@ -6,7 +6,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import com.forgeprom.studio.core.util.EpubBook
 import com.forgeprom.studio.core.util.EpubExcerpt
 import com.forgeprom.studio.core.util.PdfExcerpt
-import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -54,6 +53,7 @@ internal fun SceneDraftDialog(
     onInsert: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val toast = com.forgeprom.studio.ui.components.LocalLiquidToast.current
     val preferences = remember(context) { context.getSharedPreferences("story_notes", Context.MODE_PRIVATE) }
     val key = "prompt_$promptId"
     var notes by remember(key) { mutableStateOf(preferences.getString(key, "").orEmpty()) }
@@ -523,18 +523,18 @@ internal fun SceneDraftDialog(
                         OutlinedButton(onClick = {
                             Exporter.export(context, title, draft, "fountain")
                                 .onSuccess { Exporter.share(context, it, "text/plain", "مشاركة المشهد") }
-                                .onFailure { Toast.makeText(context, "فشل التصدير", Toast.LENGTH_SHORT).show() }
+                                .onFailure { toast.showError("فشل التصدير") }
                         }) { Text("تصدير Fountain") }
                         OutlinedButton(onClick = {
                             Exporter.export(context, title, FinalDraftExport.render(draft), "fdx")
                                 .onSuccess { Exporter.share(context, it, "application/xml", "مشاركة مشهد Final Draft") }
-                                .onFailure { Toast.makeText(context, "فشل التصدير", Toast.LENGTH_SHORT).show() }
+                                .onFailure { toast.showError("فشل التصدير") }
                         }) { Text("تصدير Final Draft (FDX)") }
                     } else {
                         OutlinedButton(onClick = {
                             Exporter.export(context, title, draft, "txt")
                                 .onSuccess { Exporter.share(context, it, "text/plain", "مشاركة المشهد") }
-                                .onFailure { Toast.makeText(context, "فشل التصدير", Toast.LENGTH_SHORT).show() }
+                                .onFailure { toast.showError("فشل التصدير") }
                         }) { Text("تصدير TXT") }
                     }
                     OutlinedButton(enabled = !busy, onClick = {
@@ -548,7 +548,7 @@ internal fun SceneDraftDialog(
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (_: Exception) {
-                                Toast.makeText(context, "فشل تصدير PDF", Toast.LENGTH_SHORT).show()
+                                toast.showError("فشل تصدير PDF")
                             } finally {
                                 busy = false
                             }

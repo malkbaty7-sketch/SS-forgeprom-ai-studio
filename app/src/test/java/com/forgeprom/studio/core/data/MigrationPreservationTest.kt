@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -26,12 +27,16 @@ class MigrationPreservationTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
-    fun v3DataSurvivesV4AndV5Migrations() {
+    fun v3DataSurvivesV4V5AndV6Migrations() {
         val name = "migration-test.db"
         context.deleteDatabase(name)
         createV3(name)
         val db = Room.databaseBuilder(context, ForgepromDatabase::class.java, name)
-            .addMigrations(ForgepromDatabase.MIGRATION_3_4, ForgepromDatabase.MIGRATION_4_5)
+            .addMigrations(
+                ForgepromDatabase.MIGRATION_3_4,
+                ForgepromDatabase.MIGRATION_4_5,
+                ForgepromDatabase.MIGRATION_5_6
+            )
             .build()
         try {
             runBlocking(Dispatchers.IO) {
@@ -49,12 +54,46 @@ class MigrationPreservationTest {
                 assertEquals(1, db.projectMessageDao().allOnce().size)
 
                 val tables = db.openHelper.writableDatabase.query(
-                    "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('story_books','story_book_parts')",
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name IN " +
+                        "('story_books','story_book_parts','cinematic_characters'," +
+                        "'cinematic_episodes','cinematic_shots')",
                     emptyArray<Any?>()
                 ).use { cursor ->
                     buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
                 }
-                assertEquals(listOf("story_book_parts", "story_books"), tables.sorted())
+                assertEquals(
+                    listOf(
+                        "cinematic_characters", "cinematic_episodes", "cinematic_shots",
+                        "story_book_parts", "story_books"
+                    ),
+                    tables.sorted()
+                )
+                // v6 indexes exist for the proven list queries.
+                val indexes = db.openHelper.writableDatabase.query(
+                    "SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'index_%'",
+                    emptyArray<Any?>()
+                ).use { cursor ->
+                    buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+                }
+                assertTrue("index_prompts_projectId_updatedAt" in indexes)
+                assertTrue("index_cinematic_shots_episodeId_position" in indexes)
+                // Cinematic tables are usable after migration, with FK cascade.
+                val characterId = db.cinematicCharacterDao().insert(
+                    CinematicCharacterEntity(nameAr = "الملكة", descriptionEn = "a queen")
+                )
+                val episodeId = db.cinematicEpisodeDao().insert(
+                    CinematicEpisodeEntity(title = "حلقة", targetSeconds = 200)
+                )
+                db.cinematicShotDao().insert(
+                    CinematicShotEntity(
+                        episodeId = episodeId, position = 0, ideaAr = "افتتاحية",
+                        characterCardId = characterId
+                    )
+                )
+                assertEquals(1, db.cinematicShotDao().forEpisodeOnce(episodeId).size)
+                db.cinematicEpisodeDao().delete(episodeId)
+                assertEquals(0, db.cinematicShotDao().forEpisodeOnce(episodeId).size)
+                assertEquals("الملكة", db.cinematicCharacterDao().byId(characterId)?.nameAr)
 
                 val book = db.storyBookDao().run { insertBook(book()); insertParts(parts()); byId("book-1") }
                 assertEquals(1, book?.partCount ?: 0)

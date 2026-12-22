@@ -1,6 +1,5 @@
 package com.forgeprom.studio.ui.screens
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,6 +42,7 @@ import com.forgeprom.studio.ui.components.ScreenNotice
 import com.forgeprom.studio.ui.components.observeScreenData
 import com.forgeprom.studio.domain.ArabicSearch
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -56,7 +56,19 @@ fun PromptLibraryScreen(
     var retry by remember { mutableStateOf(0) }
     val result by observeScreenData(source, retry)
     var query by remember { mutableStateOf("") }
+    var debouncedQuery by remember { mutableStateOf("") }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // ترشيح مؤجل 200ms بعد توقف الكتابة؛ المسح فوري.
+    androidx.compose.runtime.LaunchedEffect(query) {
+        if (query.isBlank()) {
+            debouncedQuery = ""
+        } else {
+            kotlinx.coroutines.delay(com.forgeprom.studio.domain.SearchDebounce.DEBOUNCE_MS)
+            debouncedQuery = query
+        }
+    }
     val context = LocalContext.current
+    val toast = com.forgeprom.studio.ui.components.LocalLiquidToast.current
     val copiedMessage = stringResource(R.string.ui544)
     val copyFailedMessage = stringResource(R.string.ui545)
     val formatter = remember { SimpleDateFormat("d MMM yyyy، HH:mm", Locale.getDefault()) }
@@ -84,7 +96,7 @@ fun PromptLibraryScreen(
                 }
             },
             label = { Text("ابحث في الموجهات") },
-            placeholder = { Text("العنوان أو المشروع أو محتوى الموجه") }
+            placeholder = { Text("العنوان أو المشروع أو بداية الموجه") }
         )
 
         val loaded = result
@@ -96,13 +108,13 @@ fun PromptLibraryScreen(
             ) { retry++ }
             else -> {
                 val prompts = loaded.getOrNull().orEmpty()
-                val visible = remember(prompts, query) {
-                    if (query.isBlank()) prompts
+                val visible = remember(prompts, debouncedQuery) {
+                    if (debouncedQuery.isBlank()) prompts
                     else prompts.filter { prompt ->
                         ArabicSearch.matches(
-                            listOf(prompt.title, prompt.projectName, prompt.content, prompt.goal, prompt.tech)
+                            listOf(prompt.title, prompt.projectName, prompt.preview, prompt.goal, prompt.tech)
                                 .joinToString(" "),
-                            query
+                            debouncedQuery
                         )
                     }
                 }
@@ -125,12 +137,17 @@ fun PromptLibraryScreen(
                                 dateLabel = formatter.format(Date(prompt.updatedAt)),
                                 onOpen = { onOpenPrompt(prompt.id) },
                                 onCopy = {
-                                    val copied = Exporter.copyToClipboard(context, prompt.content)
-                                    Toast.makeText(
-                                        context,
-                                        if (copied) copiedMessage else copyFailedMessage,
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                    // المحتوى الكامل يُجلب عند النسخ فقط، لا مع القائمة.
+                                    scope.launch {
+                                        val full = kotlinx.coroutines.withContext(
+                                            kotlinx.coroutines.Dispatchers.IO
+                                        ) {
+                                            container.db.promptDao().byId(prompt.id)?.content
+                                        }
+                                        val copied = full != null &&
+                                            Exporter.copyToClipboard(context, full)
+                                        if (copied) toast.showSuccess(copiedMessage) else toast.showError(copyFailedMessage)
+                                    }
                                 }
                             )
                         }
@@ -172,7 +189,7 @@ private fun PromptLibraryCard(
                 Icon(Icons.Outlined.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             }
             Text(
-                prompt.content.take(220) + if (prompt.content.length > 220) "…" else "",
+                prompt.preview + if (prompt.contentLength > 220) "…" else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 4

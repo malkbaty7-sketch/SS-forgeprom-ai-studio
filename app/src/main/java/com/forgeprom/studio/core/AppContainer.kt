@@ -22,6 +22,7 @@ import com.forgeprom.studio.core.ai.ProviderConnectionStore
 import com.forgeprom.studio.core.ai.ProviderConnector
 import com.forgeprom.studio.core.ai.ProviderMetricsStore
 import com.forgeprom.studio.core.backup.BackupRepository
+import com.forgeprom.studio.core.cinematic.CinematicBoardRepository
 import com.forgeprom.studio.core.data.ForgepromDatabase
 import com.forgeprom.studio.core.editor.DraftStore
 import com.forgeprom.studio.core.jobs.PendingSceneStore
@@ -51,16 +52,23 @@ class SessionHolder {
     var goal: String = ""
     var tech: String = ""
     var isImageInspired: Boolean = false
+    /** v1.8 — تعبئة سينمائية من مشهد مكتوب في المحرر. */
+    var cinematicPrefill: com.forgeprom.studio.domain.CinematicPrefill? = null
 
     fun clear() {
         draft = null; promptText = ""; report = null; critique = null
         imageAnalysis = null; sourceInstruction = ""; goal = ""; tech = ""
         isImageInspired = false
+        cinematicPrefill = null
     }
 }
 
 /**
  * R4 — الحاوية المركزية: حقن يدوي لكل الطبقات.
+ * v1.8: ما لا يحتاجه الإقلاع (محركات، نموذج عصبي، نسخ احتياطي، كتب،
+ * لوحات سينمائية، مساعد تلقائي) يُهيَّأ كسولًا عند أول استعمال فعلي،
+ * فلا يدفع بدء التشغيل كلفة ميزات لم تُفتح. الأساس المحلي (قاعدة
+ * البيانات والإعدادات والمفاتيح واتصالات المزوّدين) يبقى فوريًا.
  */
 class AppContainer(context: Context) {
     val db: ForgepromDatabase = ForgepromDatabase.build(context)
@@ -68,39 +76,44 @@ class AppContainer(context: Context) {
     val settings: SettingsStore = SettingsStore(context)
     val apiKeys: ApiKeyStore = ApiKeyStore(context)
     val providerConnections: ProviderConnectionStore = ProviderConnectionStore(context, apiKeys)
-    val providerConnector: ProviderConnector = ProviderConnector(
-        cloudConsent = { settings.settings.first().cloudConsent }
-    )
+    val providerConnector: ProviderConnector by lazy {
+        ProviderConnector(cloudConsent = { settings.settings.first().cloudConsent })
+    }
     val providerMetrics: ProviderMetricsStore = ProviderMetricsStore(context)
     val dailyUsage: DailyUsageTracker = DailyUsageTracker(context)
     val continuityStore: ContinuityStore = ContinuityStore(context)
     val customTemplates: CustomTemplateStore = CustomTemplateStore(context)
     val storyBibles: StoryBibleStore = StoryBibleStore(context)
-    val autoAssistant: AutoAssistantOrchestrator = AutoAssistantOrchestrator(
-        connectionStore = providerConnections,
-        apiKeyStore = apiKeys,
-        transport = providerConnector,
-        metricsStore = providerMetrics,
-        usageTracker = dailyUsage
-    )
+    val autoAssistant: AutoAssistantOrchestrator by lazy {
+        AutoAssistantOrchestrator(
+            connectionStore = providerConnections,
+            apiKeyStore = apiKeys,
+            transport = providerConnector,
+            metricsStore = providerMetrics,
+            usageTracker = dailyUsage
+        )
+    }
     val auth: LocalAuthStore = LocalAuthStore(context)
     val drafts: DraftStore = DraftStore(context)
-    val backups: BackupRepository = BackupRepository(db)
+    val backups: BackupRepository by lazy { BackupRepository(db) }
+    val cinematicBoards: CinematicBoardRepository by lazy { CinematicBoardRepository(db) }
     val pendingScenes: PendingSceneStore = PendingSceneStore(context)
-    val storyBooks: StoryBookRepository = StoryBookRepository(db)
-    val neuralEngine = LocalNeuralEngine(context)
-    val engines: AiEngineManager = AiEngineManager(
-        settingsStore = settings,
-        apiKeyStore = apiKeys,
-        localEngine = LocalRulesEngine(),
-        neuralEngine = neuralEngine,
-        geminiEngine = GeminiEngine(apiKeys),
-        openAiEngine = OpenAiCompatEngine(
-            apiKeys, pendingScenes,
-            cloudConsent = { settings.settings.first().cloudConsent }
-        ),
-        anthropicEngine = AnthropicEngine(apiKeys)
-    )
+    val storyBooks: StoryBookRepository by lazy { StoryBookRepository(db) }
+    val neuralEngine: LocalNeuralEngine by lazy { LocalNeuralEngine(context) }
+    val engines: AiEngineManager by lazy {
+        AiEngineManager(
+            settingsStore = settings,
+            apiKeyStore = apiKeys,
+            localEngine = LocalRulesEngine(),
+            neuralEngine = neuralEngine,
+            geminiEngine = GeminiEngine(apiKeys),
+            openAiEngine = OpenAiCompatEngine(
+                apiKeys, pendingScenes,
+                cloudConsent = { settings.settings.first().cloudConsent }
+            ),
+            anthropicEngine = AnthropicEngine(apiKeys)
+        )
+    }
     // Cloud capabilities are explicit local-first defaults. A provider can be
     // supplied later without changing screens or local data ownership.
     val authProvider: AuthProvider = LocalOnlyAuthProvider()

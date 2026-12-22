@@ -150,7 +150,7 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
     }
     val activeTab = navItems.firstOrNull { it.route == currentRoute }
     val activeDockRoute = when (currentRoute) {
-        Destinations.PROVIDERS -> Destinations.SETTINGS
+        Destinations.PROVIDERS -> Destinations.MODELS
         Destinations.TEMPLATES -> Destinations.CREATE
         else -> currentRoute
     }
@@ -327,8 +327,8 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                             LiquidTopMenuItem("صانع برومبتات الفيديو", Icons.Outlined.Movie, colors.accentPrimary) {
                                 nav.navigate(Destinations.CINEMATIC)
                             },
-                            LiquidTopMenuItem("المزودون", Icons.Outlined.Cloud, colors.actionBlue) {
-                                nav.navigate(Destinations.PROVIDERS)
+                            LiquidTopMenuItem("المحركات", Icons.Outlined.Cloud, colors.actionBlue) {
+                                select(Destinations.MODELS)
                             },
                             LiquidTopMenuItem("الإعدادات", Icons.Outlined.Settings, colors.bentoPurple) {
                                 select(Destinations.SETTINGS)

@@ -3,7 +3,7 @@ package com.forgeprom.studio.core.backup
 /** حدود صريحة تمنع ملفات ضخمة أو مشوّهة من إغراق الذاكرة أو قاعدة البيانات. */
 object BackupRules {
     const val FORMAT = "forgeprom.backup"
-    const val VERSION = 3
+    const val VERSION = 4
     const val PREVIOUS_VERSION = 1
     const val MAX_FILE_BYTES = 8 * 1024 * 1024
     const val MAX_PROJECTS = 2_000
@@ -17,6 +17,9 @@ object BackupRules {
     const val MAX_TEXT_CHARS = 400_000
     const val MAX_JSON_CHARS = 400_000
     const val MAX_BOOK_PART_CHARS = 10_000
+    const val MAX_CINEMATIC_CHARACTERS = 500
+    const val MAX_CINEMATIC_EPISODES = 500
+    const val MAX_CINEMATIC_SHOTS = 10_000
 }
 
 data class BackupProject(
@@ -123,6 +126,49 @@ data class BackupStoryBookPart(
     val content: String
 )
 
+data class BackupCinematicCharacter(
+    val id: Long,
+    val nameAr: String,
+    val descriptionEn: String = "",
+    val wardrobeEn: String = "",
+    val modestDress: Boolean = true,
+    val visualReference: String = "",
+    val version: Int = 1,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L
+)
+
+data class BackupCinematicEpisode(
+    val id: Long,
+    val title: String,
+    val aspect: String = "VERTICAL_9_16",
+    val targetSeconds: Int = 200,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L
+)
+
+data class BackupCinematicShot(
+    val id: Long,
+    val episodeId: Long,
+    val position: Int,
+    val ideaAr: String,
+    val subjectEn: String = "",
+    val characterCardId: Long = 0L,
+    val duration: String = "S10",
+    val shot: String = "WIDE",
+    val camera: String = "PUSH_IN",
+    val light: String = "GOLDEN_HOUR",
+    val era: String = "ANCIENT_YEMEN",
+    val mood: String = "EPIC",
+    val liveMotion: Boolean = true,
+    val modestDress: Boolean = true,
+    val noOnScreenText: Boolean = true,
+    val voiceoverAr: String = "",
+    val transitionAr: String = "",
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L
+)
+
 /**
  * مستند النسخ الاحتياطي — يعرض مشاريع المستخدم وموجّاته وملحقاتها.
  *
@@ -138,13 +184,17 @@ data class BackupDocument(
     val conversations: List<BackupConversation> = emptyList(),
     val messages: List<BackupMessage> = emptyList(),
     val storyBooks: List<BackupStoryBook> = emptyList(),
-    val storyBookParts: List<BackupStoryBookPart> = emptyList()
+    val storyBookParts: List<BackupStoryBookPart> = emptyList(),
+    val cinematicCharacters: List<BackupCinematicCharacter> = emptyList(),
+    val cinematicEpisodes: List<BackupCinematicEpisode> = emptyList(),
+    val cinematicShots: List<BackupCinematicShot> = emptyList()
 ) {
 
     val isEmpty: Boolean
         get() = projects.isEmpty() && prompts.isEmpty() && analyses.isEmpty() &&
             editorFiles.isEmpty() && imageAnalyses.isEmpty() && conversations.isEmpty() &&
-            messages.isEmpty() && storyBooks.isEmpty() && storyBookParts.isEmpty()
+            messages.isEmpty() && storyBooks.isEmpty() && storyBookParts.isEmpty() &&
+            cinematicCharacters.isEmpty() && cinematicEpisodes.isEmpty() && cinematicShots.isEmpty()
 
     fun toJson(): String {
         val bookBytes = storyBookParts.sumOf { SimpleJson.utf8Length(it.content) }
@@ -167,7 +217,10 @@ data class BackupDocument(
             "conversations" to conversations.map { it.toMap() },
             "messages" to messages.map { it.toMap() },
             "storyBooks" to storyBooks.map { it.toMap() },
-            "storyBookParts" to storyBookParts.map { it.toMap() }
+            "storyBookParts" to storyBookParts.map { it.toMap() },
+            "cinematicCharacters" to cinematicCharacters.map { it.toMap() },
+            "cinematicEpisodes" to cinematicEpisodes.map { it.toMap() },
+            "cinematicShots" to cinematicShots.map { it.toMap() }
         ),
         BackupRules.MAX_FILE_BYTES
         )
@@ -199,6 +252,9 @@ data class BackupDocument(
             val messagesRaw = root.listField("messages")
             val storyBooksRaw = root.listField("storyBooks")
             val storyBookPartsRaw = root.listField("storyBookParts")
+            val cinematicCharactersRaw = root.listField("cinematicCharacters")
+            val cinematicEpisodesRaw = root.listField("cinematicEpisodes")
+            val cinematicShotsRaw = root.listField("cinematicShots")
             require(projectsRaw.size <= BackupRules.MAX_PROJECTS) { "Too many projects" }
             require(promptsRaw.size <= BackupRules.MAX_PROMPTS) { "Too many prompts" }
             require(analysesRaw.size <= BackupRules.MAX_CHILDREN) { "Too many analyses" }
@@ -208,6 +264,15 @@ data class BackupDocument(
             require(messagesRaw.size <= BackupRules.MAX_MESSAGES) { "Too many messages" }
             require(storyBooksRaw.size <= BackupRules.MAX_BOOKS) { "Too many story books" }
             require(storyBookPartsRaw.size <= BackupRules.MAX_BOOK_PARTS) { "Too many story book parts" }
+            require(cinematicCharactersRaw.size <= BackupRules.MAX_CINEMATIC_CHARACTERS) {
+                "Too many cinematic characters"
+            }
+            require(cinematicEpisodesRaw.size <= BackupRules.MAX_CINEMATIC_EPISODES) {
+                "Too many cinematic episodes"
+            }
+            require(cinematicShotsRaw.size <= BackupRules.MAX_CINEMATIC_SHOTS) {
+                "Too many cinematic shots"
+            }
             val bookIds = storyBooksRaw.mapIndexed { i, item ->
                 (item as? Map<*, *>)?.get("id") as? String ?: ""
             }
@@ -242,6 +307,15 @@ data class BackupDocument(
                 },
                 storyBookParts = storyBookPartsRaw.mapIndexed { i, item ->
                     storyBookPart(item.objectField("storyBookParts", i))
+                },
+                cinematicCharacters = cinematicCharactersRaw.mapIndexed { i, item ->
+                    cinematicCharacter(item.objectField("cinematicCharacters", i))
+                },
+                cinematicEpisodes = cinematicEpisodesRaw.mapIndexed { i, item ->
+                    cinematicEpisode(item.objectField("cinematicEpisodes", i))
+                },
+                cinematicShots = cinematicShotsRaw.mapIndexed { i, item ->
+                    cinematicShot(item.objectField("cinematicShots", i))
                 }
             )
         }
@@ -352,6 +426,52 @@ data class BackupDocument(
             )
         }
 
+        private fun cinematicCharacter(m: Map<String, Any?>): BackupCinematicCharacter =
+            BackupCinematicCharacter(
+                id = m.longField("id", 0L),
+                nameAr = m.textField("nameAr", BackupRules.MAX_NAME_CHARS),
+                descriptionEn = m.textField("descriptionEn", 300),
+                wardrobeEn = m.textField("wardrobeEn", 200),
+                modestDress = m.boolField("modestDress", true),
+                visualReference = m.textField("visualReference", 300),
+                version = m.longField("version", 1L).coerceIn(1L, 100000L).toInt(),
+                createdAt = m.longField("createdAt", 0L),
+                updatedAt = m.longField("updatedAt", 0L)
+            )
+
+        private fun cinematicEpisode(m: Map<String, Any?>): BackupCinematicEpisode =
+            BackupCinematicEpisode(
+                id = m.longField("id", 0L),
+                title = m.textField("title", BackupRules.MAX_NAME_CHARS),
+                aspect = m.textField("aspect", 32, "VERTICAL_9_16"),
+                targetSeconds = m.longField("targetSeconds", 200L).coerceIn(10L, 3600L).toInt(),
+                createdAt = m.longField("createdAt", 0L),
+                updatedAt = m.longField("updatedAt", 0L)
+            )
+
+        private fun cinematicShot(m: Map<String, Any?>): BackupCinematicShot =
+            BackupCinematicShot(
+                id = m.longField("id", 0L),
+                episodeId = m.longField("episodeId", 0L),
+                position = m.longField("position", 0L).coerceIn(0L, 19L).toInt(),
+                ideaAr = m.textField("ideaAr", 500),
+                subjectEn = m.textField("subjectEn", 500),
+                characterCardId = m.longField("characterCardId", 0L),
+                duration = m.textField("duration", 32, "S10"),
+                shot = m.textField("shot", 32, "WIDE"),
+                camera = m.textField("camera", 32, "PUSH_IN"),
+                light = m.textField("light", 32, "GOLDEN_HOUR"),
+                era = m.textField("era", 32, "ANCIENT_YEMEN"),
+                mood = m.textField("mood", 32, "EPIC"),
+                liveMotion = m.boolField("liveMotion", true),
+                modestDress = m.boolField("modestDress", true),
+                noOnScreenText = m.boolField("noOnScreenText", true),
+                voiceoverAr = m.textField("voiceoverAr", 300),
+                transitionAr = m.textField("transitionAr", 120),
+                createdAt = m.longField("createdAt", 0L),
+                updatedAt = m.longField("updatedAt", 0L)
+            )
+
         private fun storyBookPart(m: Map<String, Any?>): BackupStoryBookPart {
             val bookId = m.textField("bookId", 64)
             require(bookId.isNotBlank()) { "Invalid book part id" }
@@ -416,6 +536,27 @@ private fun BackupStoryBook.toMap(): Map<String, Any?> = linkedMapOf(
 
 private fun BackupStoryBookPart.toMap(): Map<String, Any?> = linkedMapOf(
     "bookId" to bookId, "partIndex" to partIndex, "content" to content
+)
+
+private fun BackupCinematicCharacter.toMap(): Map<String, Any?> = linkedMapOf(
+    "id" to id, "nameAr" to nameAr, "descriptionEn" to descriptionEn,
+    "wardrobeEn" to wardrobeEn, "modestDress" to modestDress,
+    "visualReference" to visualReference, "version" to version,
+    "createdAt" to createdAt, "updatedAt" to updatedAt
+)
+
+private fun BackupCinematicEpisode.toMap(): Map<String, Any?> = linkedMapOf(
+    "id" to id, "title" to title, "aspect" to aspect, "targetSeconds" to targetSeconds,
+    "createdAt" to createdAt, "updatedAt" to updatedAt
+)
+
+private fun BackupCinematicShot.toMap(): Map<String, Any?> = linkedMapOf(
+    "id" to id, "episodeId" to episodeId, "position" to position, "ideaAr" to ideaAr,
+    "subjectEn" to subjectEn, "characterCardId" to characterCardId, "duration" to duration,
+    "shot" to shot, "camera" to camera, "light" to light, "era" to era, "mood" to mood,
+    "liveMotion" to liveMotion, "modestDress" to modestDress,
+    "noOnScreenText" to noOnScreenText, "voiceoverAr" to voiceoverAr,
+    "transitionAr" to transitionAr, "createdAt" to createdAt, "updatedAt" to updatedAt
 )
 
 private fun Any?.objectField(field: String, index: Int): Map<String, Any?> {

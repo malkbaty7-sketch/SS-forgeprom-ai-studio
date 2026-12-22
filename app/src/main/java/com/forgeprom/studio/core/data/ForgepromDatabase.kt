@@ -8,9 +8,11 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
- * قاعدة البيانات المحلية — Room، الإصدار 5.
+ * قاعدة البيانات المحلية — Room، الإصدار 6.
  * v2 أضاف سجل الإصدارات؛ v3 أضاف محادثات المشروع؛ v4 يضيف الكتب وأجزاءها؛
- * v5 يضيف حقول التحليل المنظم لجدول image_analyses.
+ * v5 يضيف حقول التحليل المنظم لجدول image_analyses؛
+ * v6 (v1.8) يضيف بطاقات الشخصيات ولوحات الحلقات السينمائية وفهارس
+ * مفاتيح الربط والترتيب التي تثبت الاستعلامات الحاجة إليها.
  */
 @Database(
     entities = [
@@ -24,9 +26,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ProjectConversationEntity::class,
         ProjectMessageEntity::class,
         StoryBookEntity::class,
-        StoryBookPartEntity::class
+        StoryBookPartEntity::class,
+        CinematicCharacterEntity::class,
+        CinematicEpisodeEntity::class,
+        CinematicShotEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class ForgepromDatabase : RoomDatabase() {
@@ -40,6 +45,9 @@ abstract class ForgepromDatabase : RoomDatabase() {
     abstract fun projectConversationDao(): ProjectConversationDao
     abstract fun projectMessageDao(): ProjectMessageDao
     abstract fun storyBookDao(): StoryBookDao
+    abstract fun cinematicCharacterDao(): CinematicCharacterDao
+    abstract fun cinematicEpisodeDao(): CinematicEpisodeDao
+    abstract fun cinematicShotDao(): CinematicShotDao
 
     companion object {
 
@@ -123,9 +131,68 @@ abstract class ForgepromDatabase : RoomDatabase() {
             "CREATE INDEX IF NOT EXISTS `index_story_book_parts_bookId` ON `story_book_parts` (`bookId`)"
         )
 
+        /**
+         * v6 — جداول سينمائية جديدة وفهارس فقط؛ لا حذف ولا إعادة كتابة
+         * لأي صف قائم، فيبقى الترقية آمنًا من كل إصدار سابق مدعوم.
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                CINEMATIC_V6_STATEMENTS.forEach { db.execSQL(it) }
+            }
+        }
+
+        internal val CINEMATIC_V6_STATEMENTS = listOf(
+            "CREATE TABLE IF NOT EXISTS `cinematic_characters` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`nameAr` TEXT NOT NULL, `descriptionEn` TEXT NOT NULL, " +
+                "`wardrobeEn` TEXT NOT NULL, `modestDress` INTEGER NOT NULL, " +
+                "`visualReference` TEXT NOT NULL, `version` INTEGER NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+            "CREATE INDEX IF NOT EXISTS `index_cinematic_characters_updatedAt` " +
+                "ON `cinematic_characters` (`updatedAt`)",
+            "CREATE TABLE IF NOT EXISTS `cinematic_episodes` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`title` TEXT NOT NULL, `aspect` TEXT NOT NULL, " +
+                "`targetSeconds` INTEGER NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+            "CREATE INDEX IF NOT EXISTS `index_cinematic_episodes_updatedAt` " +
+                "ON `cinematic_episodes` (`updatedAt`)",
+            "CREATE TABLE IF NOT EXISTS `cinematic_shots` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`episodeId` INTEGER NOT NULL, `position` INTEGER NOT NULL, " +
+                "`ideaAr` TEXT NOT NULL, `subjectEn` TEXT NOT NULL, " +
+                "`characterCardId` INTEGER NOT NULL, `duration` TEXT NOT NULL, " +
+                "`shot` TEXT NOT NULL, `camera` TEXT NOT NULL, " +
+                "`light` TEXT NOT NULL, `era` TEXT NOT NULL, `mood` TEXT NOT NULL, " +
+                "`liveMotion` INTEGER NOT NULL, `modestDress` INTEGER NOT NULL, " +
+                "`noOnScreenText` INTEGER NOT NULL, `voiceoverAr` TEXT NOT NULL, " +
+                "`transitionAr` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`episodeId`) REFERENCES `cinematic_episodes`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE)",
+            "CREATE INDEX IF NOT EXISTS `index_cinematic_shots_episodeId_position` " +
+                "ON `cinematic_shots` (`episodeId`, `position`)",
+            "CREATE INDEX IF NOT EXISTS `index_cinematic_shots_characterCardId` " +
+                "ON `cinematic_shots` (`characterCardId`)",
+            // فهارس استعلامات قائمة فعلًا: قوائم مشروع مرتبة بالتحديث/الإنشاء.
+            "CREATE INDEX IF NOT EXISTS `index_projects_isArchived_isPinned_updatedAt` " +
+                "ON `projects` (`isArchived`, `isPinned`, `updatedAt`)",
+            "CREATE INDEX IF NOT EXISTS `index_prompts_projectId_updatedAt` " +
+                "ON `prompts` (`projectId`, `updatedAt`)",
+            "CREATE INDEX IF NOT EXISTS `index_analyses_projectId_createdAt` " +
+                "ON `analyses` (`projectId`, `createdAt`)",
+            "CREATE INDEX IF NOT EXISTS `index_activities_at` ON `activities` (`at`)",
+            "CREATE INDEX IF NOT EXISTS `index_editor_files_projectId_updatedAt` " +
+                "ON `editor_files` (`projectId`, `updatedAt`)",
+            "CREATE INDEX IF NOT EXISTS `index_image_analyses_projectId_createdAt` " +
+                "ON `image_analyses` (`projectId`, `createdAt`)",
+            "CREATE INDEX IF NOT EXISTS `index_prompt_versions_promptId_createdAt` " +
+                "ON `prompt_versions` (`promptId`, `createdAt`)"
+        )
+
         fun build(context: Context): ForgepromDatabase =
             Room.databaseBuilder(context, ForgepromDatabase::class.java, "forgeprom.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
     }

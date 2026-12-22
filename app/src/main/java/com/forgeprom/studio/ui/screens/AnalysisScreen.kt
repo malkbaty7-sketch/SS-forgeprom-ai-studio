@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,6 +12,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.forgeprom.studio.core.AppContainer
 import com.forgeprom.studio.core.common.UiState
 import com.forgeprom.studio.core.settings.AppSettings
+import com.forgeprom.studio.domain.PlatformPack
 import com.forgeprom.studio.ui.components.GlassShimmer
 import com.forgeprom.studio.ui.components.PrimaryActionButton
 import com.forgeprom.studio.ui.components.ScreenNotice
@@ -93,9 +97,46 @@ fun AnalysisScreen(
             if (draft.assumptions.isEmpty()) Text("لا افتراضات — الوصف كافٍ")
             draft.assumptions.forEach { Text("• $it") }
         }
-        SectionCard("أسئلة توضيحية (اختياري — أجب في الملخص لرفع الدقة)") {
-            if (draft.questions.isEmpty()) Text("لا أسئلة — الوصف واضح")
-            draft.questions.forEach { Text("• $it") }
+        if (state.contradictions.isNotEmpty()) {
+            SectionCard("تنبيهات تناقض في الوصف") {
+                state.contradictions.forEach { Text("• $it") }
+            }
+        }
+        SectionCard("أسئلة مؤثرة — إجابتك تغيّر قسمًا محددًا") {
+            if (state.questions.isEmpty()) Text("لا أسئلة مؤثرة — الوصف حسم النقاط الأساسية")
+            state.questions.forEach { question ->
+                Text(question.textAr, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "يؤثر في: " + question.section.labelAr,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                question.options.forEach { option ->
+                    OutlinedButton(
+                        onClick = { viewModel.answerQuestion(question, option) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) { Text(option.labelAr) }
+                }
+                OutlinedButton(
+                    onClick = { viewModel.skipQuestion(question) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { Text("تخطي بافتراض معلن") }
+            }
+        }
+        SectionCard("حزمة منصة الكود (اختياري)") {
+            Text(
+                "ملحق قصير بقيود المنصة التي ستلصق فيها الموجّه؛ لا اتصال بالمنصة ولا تكامل رسمي.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            PlatformPack.entries.forEach { pack ->
+                FilterChip(
+                    selected = state.platformPack == pack,
+                    onClick = { viewModel.setPlatformPack(pack) },
+                    label = { Text(pack.labelAr) },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                )
+            }
         }
 
         state.error?.let {

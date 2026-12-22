@@ -1,6 +1,9 @@
 package com.forgeprom.studio.core.backup
 
 import com.forgeprom.studio.core.data.AnalysisEntity
+import com.forgeprom.studio.core.data.CinematicCharacterEntity
+import com.forgeprom.studio.core.data.CinematicEpisodeEntity
+import com.forgeprom.studio.core.data.CinematicShotEntity
 import com.forgeprom.studio.core.data.EditorFileEntity
 import com.forgeprom.studio.core.data.ImageAnalysisEntity
 import com.forgeprom.studio.core.data.ProjectConversationEntity
@@ -24,6 +27,11 @@ data class BackupImportPlan(
     val messagesToInsert: List<ProjectMessageEntity>,
     val booksToInsert: List<StoryBookEntity>,
     val partsToInsert: List<StoryBookPartEntity>,
+    val charactersToInsert: List<CinematicCharacterEntity> = emptyList(),
+    val episodesToInsert: List<CinematicEpisodeEntity> = emptyList(),
+    val shotsToInsert: List<CinematicShotEntity> = emptyList(),
+    val charactersSkipped: Int = 0,
+    val episodesSkipped: Int = 0,
     val skippedProjectIds: Set<Long>,
     val projectsSkipped: Int,
     val booksSkipped: Int
@@ -36,6 +44,8 @@ data class BackupImportPlan(
         fun from(
             document: BackupDocument,
             existingBook: (String) -> Boolean = { false },
+            existingCharacter: (BackupCinematicCharacter) -> Long? = { null },
+            existingEpisode: (BackupCinematicEpisode) -> Long? = { null },
             existingProject: (BackupProject) -> Long?
         ): BackupImportPlan {
             val projectIdMap = linkedMapOf<Long, Long>()
@@ -195,6 +205,62 @@ data class BackupImportPlan(
                 }
             }
 
+            // v1.8 — بطاقات وحلقات سينمائية: مطابقة موجودة تُتخطى مع إعادة
+            // ربط لقطاتها بالبطاقة/الحلقة القائمة بدل التكرار.
+            val characterIdMap = linkedMapOf<Long, Long>()
+            val characters = mutableListOf<CinematicCharacterEntity>()
+            var charactersSkipped = 0
+            for (card in document.cinematicCharacters) {
+                val match = existingCharacter(card)
+                if (match != null) {
+                    characterIdMap[card.id] = match
+                    charactersSkipped++
+                    continue
+                }
+                characterIdMap[card.id] = card.id
+                characters += CinematicCharacterEntity(
+                    id = card.id, nameAr = card.nameAr, descriptionEn = card.descriptionEn,
+                    wardrobeEn = card.wardrobeEn, modestDress = card.modestDress,
+                    visualReference = card.visualReference, version = card.version,
+                    createdAt = card.createdAt, updatedAt = card.updatedAt
+                )
+            }
+            val episodeIdMap = linkedMapOf<Long, Long>()
+            val episodes = mutableListOf<CinematicEpisodeEntity>()
+            var episodesSkipped = 0
+            for (episode in document.cinematicEpisodes) {
+                val match = existingEpisode(episode)
+                if (match != null) {
+                    episodeIdMap[episode.id] = match
+                    episodesSkipped++
+                    continue
+                }
+                episodeIdMap[episode.id] = episode.id
+                episodes += CinematicEpisodeEntity(
+                    id = episode.id, title = episode.title, aspect = episode.aspect,
+                    targetSeconds = episode.targetSeconds,
+                    createdAt = episode.createdAt, updatedAt = episode.updatedAt
+                )
+            }
+            val skippedEpisodeIds = document.cinematicEpisodes
+                .filter { existingEpisode(it) != null }.map { it.id }.toSet()
+            val shots = mutableListOf<CinematicShotEntity>()
+            for (shot in document.cinematicShots.sortedBy { it.position }) {
+                if (shot.episodeId in skippedEpisodeIds) continue
+                val episodeId = episodeIdMap[shot.episodeId] ?: continue
+                shots += CinematicShotEntity(
+                    episodeId = episodeId, position = shot.position, ideaAr = shot.ideaAr,
+                    subjectEn = shot.subjectEn,
+                    characterCardId = characterIdMap[shot.characterCardId] ?: 0L,
+                    duration = shot.duration, shot = shot.shot, camera = shot.camera,
+                    light = shot.light, era = shot.era, mood = shot.mood,
+                    liveMotion = shot.liveMotion, modestDress = shot.modestDress,
+                    noOnScreenText = shot.noOnScreenText, voiceoverAr = shot.voiceoverAr,
+                    transitionAr = shot.transitionAr,
+                    createdAt = shot.createdAt, updatedAt = shot.updatedAt
+                )
+            }
+
             return BackupImportPlan(
                 projectsToInsert = projects,
                 promptsToInsert = prompts,
@@ -205,6 +271,11 @@ data class BackupImportPlan(
                 messagesToInsert = messages,
                 booksToInsert = books,
                 partsToInsert = parts,
+                charactersToInsert = characters,
+                episodesToInsert = episodes,
+                shotsToInsert = shots,
+                charactersSkipped = charactersSkipped,
+                episodesSkipped = episodesSkipped,
                 skippedProjectIds = skippedProjectIds,
                 projectsSkipped = projectsSkipped,
                 booksSkipped = booksSkipped
