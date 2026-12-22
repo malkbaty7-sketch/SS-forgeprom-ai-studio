@@ -31,8 +31,19 @@ internal fun ResponseBody?.readBoundedString(maxBytes: Long = MAX_PROVIDER_BODY_
     return buffer.readString(charset)
 }
 
-/** سطر SSE واحد بسقف طول؛ السطر الأطول يرمي EOFException فيُعامل كخطأ بروتوكول. */
-internal fun BufferedSource.readBoundedUtf8Line(): String? = readUtf8Line(MAX_STREAM_LINE_BYTES)
+/**
+ * سطر SSE واحد بسقف طول. إصدار Okio المدمج مع OkHttp هنا لا يقبل حدًّا في
+ * readUtf8Line، لذا نتحقق من موضع نهاية السطر داخل السقف قبل القراءة،
+ * والسطر الأطول خطأ بروتوكول لا ذاكرة منهارة.
+ */
+internal fun BufferedSource.readBoundedUtf8Line(): String? {
+    if (exhausted()) return null
+    val newline = indexOf('\n'.code.toByte(), 0L, MAX_STREAM_LINE_BYTES + 1)
+    if (newline == -1L && request(MAX_STREAM_LINE_BYTES + 1)) {
+        throw IOException("سطر بث المزوّد أطول من الحد المسموح (${MAX_STREAM_LINE_BYTES / 1024} KiB) — أُوقف حمايةً للذاكرة.")
+    }
+    return readUtf8Line()
+}
 
 /** يلحق قطعة بث مع سقف إجمالي للنص المجمّع. */
 internal fun StringBuilder.appendBounded(delta: String): StringBuilder {
