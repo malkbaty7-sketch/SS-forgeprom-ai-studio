@@ -59,7 +59,9 @@ object ClarifyingQuestions {
             )
         }
 
-        if (draft.intent == "تطبيق كامل" && draft.features.none { it.contains("بيانات") }) {
+        if (draft.intent == "تطبيق كامل" && draft.features.none { it.contains("بيانات") } &&
+            !has("قاعدة بيانات", "تخزين محلي", "حفظ محلي", "محليًا", "محليا", "مزامنة سحابية", "تخزين سحابي")
+        ) {
             questions += ClarifyingQuestion(
                 id = "storage",
                 textAr = "أين تُحفظ بيانات المستخدم؟",
