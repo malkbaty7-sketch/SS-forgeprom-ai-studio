@@ -1,3 +1,4 @@
+import com.android.build.api.variant.FilterConfiguration.FilterType.ABI
 import java.util.Properties
 
 plugins {
@@ -17,6 +18,9 @@ android {
         targetSdk = 35
         versionCode = 9
         versionName = "1.6.1"
+        // واجهة التطبيق عربية/إنجليزية فقط؛ إسقاط ترجمات المكتبات لبقية اللغات
+        // يقلّص الموارد دون حذف أي نص يراه المستخدم.
+        resourceConfigurations += setOf("ar", "en")
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -68,9 +72,43 @@ android {
     buildFeatures {
         compose = true
     }
+    // R30 — تقليص حجم APK: المكتبات الأصلية (MediaPipe/ML Kit) لكل ABI هي
+    // معظم الحجم، لذا APK منفصل لكل معمارية + نسخة universal احتياطية.
+    // أسماء النواتج: app-arm64-v8a-release.apk إلخ، وCI يرفع *.apk كلها.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
+        }
+    }
     packaging {
+        jniLibs {
+            // ضغط المكتبات الأصلية داخل APK (extractNativeLibs=true):
+            // ملف تنزيل أصغر بكثير للمشاركة المباشرة، مقابل استخراج نسخة
+            // عند التثبيت (مساحة تثبيت أكبر وتثبيت أبطأ قليلاً).
+            // عند النشر عبر Google Play بـ AAB يُفضَّل إعادته false.
+            useLegacyPackaging = true
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+}
+
+// R30 — versionCode مميز لكل ABI وفق ممارسة AGP الرسمية:
+// abiCode * 1000 + versionCode الأساسي، وuniversal يبقى بالأدنى (الأساسي).
+// arm64 أعلى من armeabi-v7a حتى تفضّله الأجهزة الداعمة للاثنين عند الترقية.
+val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
+androidComponents {
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            val abi = output.filters.find { it.filterType == ABI }?.identifier
+            val abiCode = abiCodes[abi]
+            if (abiCode != null) {
+                output.versionCode.set(abiCode * 1000 + (output.versionCode.get() ?: 0))
+            }
         }
     }
 }
