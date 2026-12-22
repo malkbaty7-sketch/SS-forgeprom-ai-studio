@@ -7,7 +7,11 @@ import com.forgeprom.studio.core.ai.GenerationRequest
 import com.forgeprom.studio.core.ai.generationContext
 import com.forgeprom.studio.core.common.UiState
 import com.forgeprom.studio.domain.AnalysisDraft
+import com.forgeprom.studio.domain.ClarifyingQuestion
+import com.forgeprom.studio.domain.ClarifyingQuestions
 import com.forgeprom.studio.domain.Critique
+import com.forgeprom.studio.domain.PlatformPack
+import com.forgeprom.studio.domain.QuestionOption
 import com.forgeprom.studio.domain.IdeaAnalyzer
 import com.forgeprom.studio.domain.PromptBuilder
 import com.forgeprom.studio.domain.QualityChecker
@@ -26,12 +30,17 @@ class GenerationViewModel(private val container: AppContainer) : ViewModel() {
         val generation: UiState<String> = UiState.Empty,
         val error: String? = null,
         /** True exactly once when a completed result is ready to open. */
-        val resultPending: Boolean = false
+        val resultPending: Boolean = false,
+        /** v1.8 — أسئلة مؤثرة لم تُجب بعد، وتنبيهات تناقض، وحزمة منصة اختيارية. */
+        val questions: List<ClarifyingQuestion> = emptyList(),
+        val contradictions: List<String> = emptyList(),
+        val platformPack: PlatformPack = PlatformPack.NONE
     )
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
     private var generationJob: Job? = null
+    private var lastLanguage = com.forgeprom.studio.core.settings.PromptLanguage.AR
 
     fun analyze(idea: String, goal: String, tech: String) {
         val draft = IdeaAnalyzer.analyze(idea, goal, tech)
@@ -40,8 +49,36 @@ class GenerationViewModel(private val container: AppContainer) : ViewModel() {
         container.session.sourceInstruction = idea
         container.session.goal = goal
         container.session.tech = tech
-        _state.value = State(draft = draft)
+        _state.value = State(
+            draft = draft,
+            questions = ClarifyingQuestions.forIdea(idea, draft),
+            contradictions = ClarifyingQuestions.contradictions(idea)
+        )
         container.logActivity("analyze", draft.summary)
+    }
+
+    /** إجابة سؤال مؤثر: تغيّر قسمها المستهدف في المسودة فورًا. */
+    fun answerQuestion(question: ClarifyingQuestion, option: QuestionOption) {
+        val current = _state.value
+        val draft = current.draft ?: return
+        _state.value = current.copy(
+            draft = ClarifyingQuestions.apply(draft, question, option),
+            questions = current.questions.filterNot { it.id == question.id }
+        )
+    }
+
+    /** تخطي سؤال بافتراض معلن يظهر في افتراضات المسودة. */
+    fun skipQuestion(question: ClarifyingQuestion) {
+        val current = _state.value
+        val draft = current.draft ?: return
+        _state.value = current.copy(
+            draft = ClarifyingQuestions.skip(draft, question),
+            questions = current.questions.filterNot { it.id == question.id }
+        )
+    }
+
+    fun setPlatformPack(pack: PlatformPack) {
+        _state.value = _state.value.copy(platformPack = pack)
     }
 
     fun updateSummary(summary: String) {
@@ -64,6 +101,7 @@ class GenerationViewModel(private val container: AppContainer) : ViewModel() {
 
     fun generate(language: com.forgeprom.studio.core.settings.PromptLanguage) {
         val draft = _state.value.draft ?: return
+        lastLanguage = language
         generationJob?.cancel()
         generationJob = viewModelScope.launch {
             _state.value = _state.value.copy(generation = UiState.Loading, error = null)
@@ -112,7 +150,9 @@ class GenerationViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    private fun finalize(draft: AnalysisDraft, promptText: String) {
+    private fun finalize(draft: AnalysisDraft, rawPromptText: String) {
+        // حزمة المنصة ملحق اختياري يُضاف مرة واحدة قبل فحص الجودة والحفظ.
+        val promptText = _state.value.platformPack.appendTo(rawPromptText, lastLanguage)
         val report = QualityChecker.check(promptText, draft, container.session.isImageInspired)
         val fixed = if (report.score < 70) PromptBuilder.autoFix(promptText, report.missing) else promptText
         val fixedReport = QualityChecker.check(fixed, draft, container.session.isImageInspired)

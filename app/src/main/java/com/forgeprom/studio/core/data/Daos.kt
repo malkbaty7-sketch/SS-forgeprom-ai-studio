@@ -101,12 +101,17 @@ interface ProjectDao {
     suspend fun dbDeleteStoryBooks(projectId: Long)
 }
 
-/** سجل الموجهات المحفوظة مع اسم المشروع لعرضها في مكتبة واحدة. */
+/**
+ * سجل الموجهات المحفوظة مع اسم المشروع لعرضها في مكتبة واحدة.
+ * v1.8: معاينة قصيرة فقط بدل المحتوى الكامل في الذاكرة؛ النص الكامل
+ * يُجلب عند النسخ أو الفتح بمعرّفه.
+ */
 data class PromptLibraryItem(
     val id: Long,
     val projectId: Long,
     val title: String,
-    val content: String,
+    @ColumnInfo(name = "preview") val preview: String,
+    @ColumnInfo(name = "contentLength") val contentLength: Int,
     val qualityScore: Int,
     val goal: String,
     val tech: String,
@@ -116,7 +121,10 @@ data class PromptLibraryItem(
 
 @Dao
 interface PromptDao {
-    @Query("SELECT prompts.id, prompts.projectId, prompts.title, prompts.content, prompts.qualityScore, prompts.goal, prompts.tech, prompts.updatedAt, projects.name AS projectName " +
+    @Query("SELECT prompts.id, prompts.projectId, prompts.title, " +
+        "substr(prompts.content, 1, 220) AS preview, length(prompts.content) AS contentLength, " +
+        "prompts.qualityScore, prompts.goal, prompts.tech, prompts.updatedAt, " +
+        "projects.name AS projectName " +
         "FROM prompts INNER JOIN projects ON projects.id = prompts.projectId " +
         "ORDER BY prompts.updatedAt DESC, prompts.id DESC")
     fun library(): Flow<List<PromptLibraryItem>>

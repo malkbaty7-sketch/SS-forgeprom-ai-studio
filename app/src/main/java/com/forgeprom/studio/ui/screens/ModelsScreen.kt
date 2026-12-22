@@ -20,7 +20,7 @@ import androidx.compose.material3.OutlinedButton
 import com.forgeprom.studio.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,8 +42,8 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun ModelsScreen(container: AppContainer, onOpenProviders: () -> Unit = {}) {
-    val settings by container.settings.settings.collectAsState(initial = AppSettings())
-    val hubState by container.providerConnections.state.collectAsState()
+    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
+    val hubState by container.providerConnections.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var statuses by remember { mutableStateOf<List<EngineStatus>?>(null) }
     var statusError by remember { mutableStateOf(false) }

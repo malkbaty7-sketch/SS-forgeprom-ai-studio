@@ -2,6 +2,9 @@ package com.forgeprom.studio.core.backup
 
 import androidx.room.withTransaction
 import com.forgeprom.studio.core.data.AnalysisEntity
+import com.forgeprom.studio.core.data.CinematicCharacterEntity
+import com.forgeprom.studio.core.data.CinematicEpisodeEntity
+import com.forgeprom.studio.core.data.CinematicShotEntity
 import com.forgeprom.studio.core.data.EditorFileEntity
 import com.forgeprom.studio.core.data.ForgepromDatabase
 import com.forgeprom.studio.core.data.ImageAnalysisEntity
@@ -23,10 +26,33 @@ data class RestoreReport(
     val attachmentsRestored: Int = 0,
     val projectsSkipped: Int = 0,
     val booksRestored: Int = 0,
-    val booksSkipped: Int = 0
+    val booksSkipped: Int = 0,
+    val cinematicRestored: Int = 0,
+    val cinematicSkipped: Int = 0
 ) {
-    val totalRestored: Int get() = projectsRestored + promptsRestored + attachmentsRestored + booksRestored
+    val totalRestored: Int get() =
+        projectsRestored + promptsRestored + attachmentsRestored + booksRestored + cinematicRestored
 }
+
+/**
+ * معاينة استعادة قبل التطبيق: ما في الملف وما سيُضاف وما سيُتخطى،
+ * محسوبة من خطة الاستيراد نفسها دون كتابة أي صف.
+ */
+data class BackupPreview(
+    val exportedAt: String,
+    val encrypted: Boolean,
+    val projects: Int,
+    val prompts: Int,
+    val conversations: Int,
+    val books: Int,
+    val cinematicCharacters: Int,
+    val cinematicEpisodes: Int,
+    val cinematicShots: Int,
+    val projectsToInsert: Int,
+    val projectsSkipped: Int,
+    val booksSkipped: Int,
+    val cinematicSkipped: Int
+)
 
 /**
  * نسخ احتياطي محلي كامل (تصدير/استعادة) بصيغة JSON.
@@ -60,14 +86,68 @@ class BackupRepository(private val db: ForgepromDatabase) {
                     conversations = db.projectConversationDao().allOnce().map { it.toBackup() },
                     messages = db.projectMessageDao().allOnce().map { it.toBackup() },
                     storyBooks = db.storyBookDao().allBooksOnce().map { it.toBackup() },
-                    storyBookParts = db.storyBookDao().allPartsOnce().map { it.toBackup() }
+                    storyBookParts = db.storyBookDao().allPartsOnce().map { it.toBackup() },
+                    cinematicCharacters = db.cinematicCharacterDao().allOnce().map { it.toBackup() },
+                    cinematicEpisodes = db.cinematicEpisodeDao().allOnce().map { it.toBackup() },
+                    cinematicShots = db.cinematicShotDao().allOnce().map { it.toBackup() }
                 )
                 document.toJson()
             }
         }
 
-    suspend fun restoreJson(text: String): RestoreReport = withContext(Dispatchers.IO) {
-        val document = BackupDocument.fromJson(text)
+    /** تصدير مشفر بكلمة سر المستخدم؛ لا تُخزَّن كلمة السر في أي مكان. */
+    suspend fun exportEncrypted(password: CharArray): String = withContext(Dispatchers.IO) {
+        val exportedAt = OffsetDateTime.now().toString()
+        EncryptedBackupCodec.encrypt(exportJson(exportedAt), password, exportedAt)
+    }
+
+    /** معاينة بلا تطبيق: أعداد الملف وخطة الدمج المتوقعة. */
+    suspend fun previewRestore(document: BackupDocument, encrypted: Boolean): BackupPreview =
+        withContext(Dispatchers.IO) {
+            val existingByKey = db.projectDao().allOnce()
+                .associateBy { projectKey(it.name, it.createdAt) }
+            val existingBookIds = db.storyBookDao().allBooksOnce().mapTo(HashSet()) { it.id }
+            val existingCharacters = db.cinematicCharacterDao().allOnce()
+                .associateBy { it.nameAr + "|" + it.descriptionEn }
+            val existingEpisodes = db.cinematicEpisodeDao().allOnce()
+                .associateBy { ArabicSearch.normalize(it.title).trim() + "|" + it.createdAt }
+            val plan = BackupImportPlan.from(
+                document = document,
+                existingBook = { it in existingBookIds },
+                existingCharacter = { card ->
+                    existingCharacters[card.nameAr + "|" + card.descriptionEn]?.id
+                },
+                existingEpisode = { episode ->
+                    existingEpisodes[
+                        ArabicSearch.normalize(episode.title).trim() + "|" + episode.createdAt
+                    ]?.id
+                },
+                existingProject = { project ->
+                    existingByKey[projectKey(project.name, project.createdAt)]?.id
+                }
+            )
+            BackupPreview(
+                exportedAt = document.exportedAt,
+                encrypted = encrypted,
+                projects = document.projects.size,
+                prompts = document.prompts.size,
+                conversations = document.conversations.size,
+                books = document.storyBooks.size,
+                cinematicCharacters = document.cinematicCharacters.size,
+                cinematicEpisodes = document.cinematicEpisodes.size,
+                cinematicShots = document.cinematicShots.size,
+                projectsToInsert = plan.projectsToInsert.size,
+                projectsSkipped = plan.projectsSkipped,
+                booksSkipped = plan.booksSkipped,
+                cinematicSkipped = plan.charactersSkipped + plan.episodesSkipped
+            )
+        }
+
+    suspend fun restoreJson(text: String): RestoreReport =
+        restoreDocument(BackupDocument.fromJson(text))
+
+    suspend fun restoreDocument(document: BackupDocument): RestoreReport =
+        withContext(Dispatchers.IO) {
         var projectsSkipped = 0
         var booksSkipped = 0
 
@@ -75,9 +155,21 @@ class BackupRepository(private val db: ForgepromDatabase) {
             val existingByKey = db.projectDao().allOnce()
                 .associateBy { projectKey(it.name, it.createdAt) }
             val existingBookIds = db.storyBookDao().allBooksOnce().mapTo(HashSet()) { it.id }
+            val existingCharacters = db.cinematicCharacterDao().allOnce()
+                .associateBy { it.nameAr + "|" + it.descriptionEn }
+            val existingEpisodes = db.cinematicEpisodeDao().allOnce()
+                .associateBy { ArabicSearch.normalize(it.title).trim() + "|" + it.createdAt }
             val plan = BackupImportPlan.from(
                 document = document,
                 existingBook = { it in existingBookIds },
+                existingCharacter = { card ->
+                    existingCharacters[card.nameAr + "|" + card.descriptionEn]?.id
+                },
+                existingEpisode = { episode ->
+                    existingEpisodes[
+                        ArabicSearch.normalize(episode.title).trim() + "|" + episode.createdAt
+                    ]?.id
+                },
                 existingProject = { project -> existingByKey[projectKey(project.name, project.createdAt)]?.id }
             )
             projectsSkipped = plan.projectsSkipped
@@ -124,6 +216,30 @@ class BackupRepository(private val db: ForgepromDatabase) {
                 db.storyBookDao().insertBook(planned.copy(projectId = projectId, promptId = promptId))
             }
             plan.partsToInsert.chunked(100).forEach { db.storyBookDao().insertParts(it) }
+            val characterIdMap = HashMap<Long, Long>()
+            // البطاقات المتخطاة أعيد ربطها في الخطة بمعرّف القائمة؛ الجديدة تُنشأ هنا.
+            plan.charactersToInsert.forEach { planned ->
+                characterIdMap[planned.id] =
+                    db.cinematicCharacterDao().insert(planned.copy(id = 0))
+            }
+            val episodeIdMap = HashMap<Long, Long>()
+            plan.episodesToInsert.forEach { planned ->
+                episodeIdMap[planned.id] =
+                    db.cinematicEpisodeDao().insert(planned.copy(id = 0))
+            }
+            var shotsRestored = 0
+            plan.shotsToInsert.forEach { planned ->
+                val episodeId = episodeIdMap[planned.episodeId] ?: return@forEach
+                db.cinematicShotDao().insert(
+                    planned.copy(
+                        id = 0,
+                        episodeId = episodeId,
+                        characterCardId = characterIdMap[planned.characterCardId]
+                            ?: planned.characterCardId
+                    )
+                )
+                shotsRestored++
+            }
 
             RestoreReport(
                 projectsRestored = projectIdMap.size,
@@ -134,7 +250,9 @@ class BackupRepository(private val db: ForgepromDatabase) {
                     val pid = if (planned.projectId == 0L) 0L else projectIdMap[planned.projectId]
                     pid != null
                 },
-                booksSkipped = booksSkipped
+                booksSkipped = booksSkipped,
+                cinematicRestored = characterIdMap.size + episodeIdMap.size + shotsRestored,
+                cinematicSkipped = plan.charactersSkipped + plan.episodesSkipped
             )
         }
     }
@@ -189,4 +307,26 @@ private fun StoryBookEntity.toBackup(): BackupStoryBook = BackupStoryBook(
 
 private fun StoryBookPartEntity.toBackup(): BackupStoryBookPart = BackupStoryBookPart(
     bookId = bookId, partIndex = partIndex, content = content
+)
+
+private fun CinematicCharacterEntity.toBackup(): BackupCinematicCharacter =
+    BackupCinematicCharacter(
+        id = id, nameAr = nameAr, descriptionEn = descriptionEn, wardrobeEn = wardrobeEn,
+        modestDress = modestDress, visualReference = visualReference, version = version,
+        createdAt = createdAt, updatedAt = updatedAt
+    )
+
+private fun CinematicEpisodeEntity.toBackup(): BackupCinematicEpisode =
+    BackupCinematicEpisode(
+        id = id, title = title, aspect = aspect, targetSeconds = targetSeconds,
+        createdAt = createdAt, updatedAt = updatedAt
+    )
+
+private fun CinematicShotEntity.toBackup(): BackupCinematicShot = BackupCinematicShot(
+    id = id, episodeId = episodeId, position = position, ideaAr = ideaAr,
+    subjectEn = subjectEn, characterCardId = characterCardId, duration = duration,
+    shot = shot, camera = camera, light = light, era = era, mood = mood,
+    liveMotion = liveMotion, modestDress = modestDress, noOnScreenText = noOnScreenText,
+    voiceoverAr = voiceoverAr, transitionAr = transitionAr,
+    createdAt = createdAt, updatedAt = updatedAt
 )

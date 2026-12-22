@@ -1,6 +1,5 @@
 package com.forgeprom.studio.ui.screens
 
-import android.widget.Toast
 import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,6 +84,7 @@ fun ProjectDetailScreen(
     var retryContents by remember(projectId) { mutableStateOf(0) }
     val contents by observeScreenData(source, retryContents)
     val context = LocalContext.current
+    val toast = com.forgeprom.studio.ui.components.LocalLiquidToast.current
     val copiedMessage = stringResource(R.string.ui544)
     val copyFailedMessage = stringResource(R.string.ui545)
     val scope = rememberCoroutineScope()
@@ -150,7 +150,7 @@ fun ProjectDetailScreen(
                         analysisSummaries = analyses.map { it.summary }
                     )
                     com.forgeprom.studio.core.util.Exporter.copyToClipboard(briefContext, md)
-                    android.widget.Toast.makeText(briefContext, "تم نسخ تقرير المشروع بصيغة Markdown", android.widget.Toast.LENGTH_SHORT).show()
+                    toast.showSuccess("تم نسخ تقرير المشروع بصيغة Markdown")
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -221,11 +221,7 @@ fun ProjectDetailScreen(
                         Text(p.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                         IconButton(onClick = {
                             val copied = Exporter.copyToClipboard(context, p.content)
-                            Toast.makeText(
-                                context,
-                                if (copied) copiedMessage else copyFailedMessage,
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            if (copied) toast.showSuccess(copiedMessage) else toast.showError(copyFailedMessage)
                         }) { Icon(Icons.Outlined.ContentCopy, contentDescription = "نسخ الموجه") }
                         IconButton(onClick = {
                             val res = Exporter.export(context, p.title, p.content, "md")

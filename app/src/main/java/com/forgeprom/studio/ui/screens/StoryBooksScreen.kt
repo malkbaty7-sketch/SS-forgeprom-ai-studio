@@ -50,6 +50,7 @@ import java.util.Locale
 fun StoryBooksScreen(container: AppContainer, viewModel: StoryBooksViewModel) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
+    val toast = com.forgeprom.studio.ui.components.LocalLiquidToast.current
     var pendingUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var pendingPdf by remember { mutableStateOf(true) }
     var title by remember { mutableStateOf("") }
@@ -180,7 +181,7 @@ fun StoryBooksScreen(container: AppContainer, viewModel: StoryBooksViewModel) {
                             container.storyBibles.load(book.id)
                         )
                         com.forgeprom.studio.core.util.Exporter.copyToClipboard(context, md)
-                        android.widget.Toast.makeText(context, "تم نسخ مرجع القصة بصيغة Markdown", android.widget.Toast.LENGTH_SHORT).show()
+                        toast.showSuccess("تم نسخ مرجع القصة بصيغة Markdown")
                     }) { LocalizedText("نسخ Markdown") }
                 }
             },

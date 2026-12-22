@@ -3,7 +3,6 @@ package com.forgeprom.studio.ui.screens
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -432,6 +431,7 @@ private fun SettingsGlassPane(
     val colors = LiquidGlassTheme.colors
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val toast = com.forgeprom.studio.ui.components.LocalLiquidToast.current
 
     var geminiKey by remember { mutableStateOf("") }
     var openAiKey by remember { mutableStateOf("") }
@@ -724,7 +724,7 @@ private fun SettingsGlassPane(
                         anthropicKey = ""
                         billingRevision++
                         savedBanner = "تم الحفظ المشفر بنجاح."
-                        Toast.makeText(context, "تم الحفظ المشفر", Toast.LENGTH_SHORT).show()
+                        toast.showSuccess("تم الحفظ المشفر")
                     }
                 )
                 LocalizedText(
@@ -1208,6 +1208,7 @@ private fun ProvidersGlassPane(
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val toast = com.forgeprom.studio.ui.components.LocalLiquidToast.current
 
     var showAddDialog by remember { mutableStateOf(false) }
     var initialPresetForAdd by remember { mutableStateOf<ProviderPreset?>(null) }
@@ -1545,7 +1546,7 @@ private fun ProvidersGlassPane(
             confirmButton = {
                 TextButton(onClick = {
                     clipboard.setText(AnnotatedString(exported))
-                    Toast.makeText(context, "تم نسخ JSON بدون مفاتيح", Toast.LENGTH_SHORT).show()
+                    toast.showSuccess("تم نسخ JSON بدون مفاتيح")
                 }) {
                     Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                     LocalizedText("نسخ", modifier = Modifier.padding(start = 4.dp))

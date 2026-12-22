@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,16 +28,24 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.forgeprom.studio.core.AppContainer
 import com.forgeprom.studio.core.util.Exporter
+import com.forgeprom.studio.core.util.UriText
+import com.forgeprom.studio.domain.EpisodePackCodec
 import com.forgeprom.studio.domain.AspectRatio
 import com.forgeprom.studio.domain.CameraMove
 import com.forgeprom.studio.domain.CinematicTemplates
@@ -70,9 +79,25 @@ fun CinematicPromptScreen(
     onSaved: (Long) -> Unit
 ) {
     val viewModel: CinematicPromptViewModel = appViewModel(container)
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val toast = LocalLiquidToast.current
+    val scope = rememberCoroutineScope()
+    val importEpisodeLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val text = withContext(Dispatchers.IO) {
+                UriText.readLimitedBytes(context, uri, EpisodePackCodec.MAX_FILE_BYTES)
+            }
+            if (text == null) {
+                toast.showError("تعذّر قراءة ملف حزمة الحلقة أو أنه أكبر من الحد")
+            } else {
+                viewModel.importBoardJson(text)
+            }
+        }
+    }
 
     LaunchedEffect(state.savedProjectId) {
         val projectId = state.savedProjectId ?: return@LaunchedEffect
@@ -173,6 +198,56 @@ fun CinematicPromptScreen(
                     colors = liquidGlassTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedTextField(
+                    value = state.wardrobeEn,
+                    onValueChange = viewModel::onWardrobeChange,
+                    label = { Text("الملابس بالإنجليزية (اختياري)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
+                    colors = liquidGlassTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = state.visualReference,
+                    onValueChange = viewModel::onVisualReferenceChange,
+                    label = { Text("مرجع بصري وصفي (اختياري، نص فقط)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
+                    colors = liquidGlassTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                LiquidGlassSecondaryButton(
+                    label = "حفظ كبطاقة شخصية",
+                    onClick = viewModel::saveCharacterCard,
+                    icon = Icons.Outlined.Save,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                )
+                if (state.characters.isNotEmpty()) {
+                    Text(
+                        "بطاقات محفوظة — اضغط للاستعمال في اللقطات",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        state.characters.forEach { card ->
+                            LiquidGlassCapsule(
+                                label = card.nameAr + " · v" + card.version,
+                                selected = state.selectedCharacterId == card.id,
+                                onClick = { viewModel.selectCharacter(card) }
+                            )
+                        }
+                    }
+                    state.characters.firstOrNull { it.id == state.selectedCharacterId }?.let { card ->
+                        LiquidGlassSecondaryButton(
+                            label = "حذف البطاقة المحددة",
+                            onClick = { viewModel.deleteCharacterCard(card) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -216,6 +291,149 @@ fun CinematicPromptScreen(
                     colors = liquidGlassTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
+        }
+
+        item(key = "cinematic-board") {
+            SectionCard(title = "لوحة لقطات الحلقة SH01..SH20", icon = Icons.Outlined.Movie) {
+                OutlinedTextField(
+                    value = state.episodeTitle,
+                    onValueChange = viewModel::onEpisodeTitleChange,
+                    label = { Text("عنوان الحلقة") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
+                    colors = liquidGlassTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                val total = state.boardShots.sumOf { it.duration.seconds }
+                Text(
+                    "اللقطات: " + state.boardShots.size + "/20 · الزمن: " + total +
+                        " من " + state.targetSeconds + " ثانية" +
+                        if (total == state.targetSeconds && state.boardShots.isNotEmpty()) {
+                            " (مكتمل)"
+                        } else {
+                            " (متبقٍ " + (state.targetSeconds - total) + ")"
+                        },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    listOf(60, 120, 200, 300).forEach { target ->
+                        LiquidGlassCapsule(
+                            label = target.toString() + " ثانية",
+                            selected = state.targetSeconds == target,
+                            onClick = { viewModel.onTargetSecondsChange(target) }
+                        )
+                    }
+                }
+                LiquidGlassSecondaryButton(
+                    label = "إضافة اللقطة الحالية إلى اللوحة",
+                    onClick = viewModel::addCurrentShot,
+                    icon = Icons.Outlined.Movie,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                )
+                state.boardShots.forEachIndexed { index, shot ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "SH" + (index + 1).toString().padStart(2, '0') + " · " +
+                                shot.duration.seconds + " ثوانٍ · " + shot.ideaAr.take(50),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LiquidGlassSecondaryButton(
+                                label = "رفع",
+                                onClick = { viewModel.moveShot(index, -1) },
+                                enabled = index > 0,
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            )
+                            LiquidGlassSecondaryButton(
+                                label = "خفض",
+                                onClick = { viewModel.moveShot(index, 1) },
+                                enabled = index < state.boardShots.lastIndex,
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            )
+                            LiquidGlassSecondaryButton(
+                                label = "حذف",
+                                onClick = { viewModel.removeShot(index) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            )
+                        }
+                    }
+                }
+                state.boardMessage?.let { message ->
+                    LiquidGlassNoticeBanner(message = message, tone = GlassNoticeTone.Info)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LiquidGlassSecondaryButton(
+                        label = "حفظ الحلقة",
+                        onClick = viewModel::saveEpisode,
+                        icon = Icons.Outlined.Save,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    )
+                    LiquidGlassSecondaryButton(
+                        label = "مسح اللوحة",
+                        onClick = viewModel::clearBoard,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LiquidGlassSecondaryButton(
+                        label = "تصدير حزمة MD",
+                        onClick = {
+                            Exporter.export(
+                                context, "Forgeprom-Episode", viewModel.boardMarkdown(), "md"
+                            ).onSuccess { uri ->
+                                Exporter.share(context, uri, "text/markdown", "مشاركة حزمة الحلقة")
+                            }.onFailure { toast.showError("تعذّر التصدير؛ أعد المحاولة") }
+                        },
+                        icon = Icons.Outlined.Description,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    )
+                    LiquidGlassSecondaryButton(
+                        label = "تصدير حزمة JSON",
+                        onClick = {
+                            Exporter.export(
+                                context, "Forgeprom-Episode", viewModel.boardJson(), "json"
+                            ).onSuccess { uri ->
+                                Exporter.share(context, uri, "application/json", "مشاركة حزمة الحلقة")
+                            }.onFailure { toast.showError("تعذّر التصدير؛ أعد المحاولة") }
+                        },
+                        icon = Icons.Outlined.Share,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    )
+                }
+                LiquidGlassSecondaryButton(
+                    label = "استيراد حزمة حلقة JSON",
+                    onClick = {
+                        importEpisodeLauncher.launch(
+                            arrayOf("application/json", "text/plain", "application/octet-stream")
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                )
+                if (state.savedEpisodes.isNotEmpty()) {
+                    Text(
+                        "حلقات محفوظة — اضغط لتحميلها في اللوحة",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    state.savedEpisodes.forEach { episode ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LiquidGlassSecondaryButton(
+                                label = episode.title,
+                                onClick = { viewModel.loadEpisode(episode.id) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            )
+                            LiquidGlassSecondaryButton(
+                                label = "حذف",
+                                onClick = { viewModel.deleteEpisode(episode.id) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
 

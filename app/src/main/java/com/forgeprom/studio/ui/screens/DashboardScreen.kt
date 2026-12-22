@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,11 +29,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,7 +42,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.forgeprom.studio.core.AppContainer
+import com.forgeprom.studio.core.data.ProjectEntity
+import com.forgeprom.studio.core.data.PromptEntity
 import com.forgeprom.studio.core.registry.FeatureRegistry
+import com.forgeprom.studio.core.settings.AppSettings
+import com.forgeprom.studio.domain.DemoProject
 import com.forgeprom.studio.ui.components.ActivityRow
 import com.forgeprom.studio.ui.components.BentoGlassCard
 import com.forgeprom.studio.ui.components.EmptyState
@@ -56,6 +62,7 @@ import com.forgeprom.studio.ui.components.observeScreenData
 import com.forgeprom.studio.ui.i18n.Text
 import com.forgeprom.studio.ui.theme.LiquidGlassTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -84,8 +91,13 @@ fun DashboardScreen(
     onCinematic: () -> Unit
 ) {
     var retry by remember { mutableStateOf(0) }
-    val hubState by container.providerConnections.state.collectAsState()
-    val metricsMap by container.providerMetrics.metrics.collectAsState()
+    var demoBusy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val settings by container.settings.settings.collectAsStateWithLifecycle(
+        initialValue = AppSettings()
+    )
+    val hubState by container.providerConnections.state.collectAsStateWithLifecycle()
+    val metricsMap by container.providerMetrics.metrics.collectAsStateWithLifecycle()
     val source = remember(container) { container.db.activityDao().recent(10) }
     val load by observeScreenData(source, retry)
     val stats by produceState(DashboardStats(), container, retry) {
@@ -126,6 +138,69 @@ fun DashboardScreen(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
+            }
+        }
+
+        if (stats.projects == 0 && !settings.demoProjectDone) {
+            SectionCard("ابدأ بمشروع تجريبي موجّه", icon = Icons.Outlined.AutoAwesome) {
+                DemoProject.stepsAr.forEachIndexed { index, step ->
+                    Text(
+                        (index + 1).toString() + ". " + step,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                OutlinedButton(
+                    enabled = !demoBusy,
+                    onClick = {
+                        demoBusy = true
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    val projectId = container.db.projectDao().insert(
+                                        ProjectEntity(
+                                            name = DemoProject.PROJECT_NAME,
+                                            description = DemoProject.PROJECT_DESCRIPTION,
+                                            kind = "prompt",
+                                            tags = DemoProject.PROJECT_TAGS
+                                        )
+                                    )
+                                    container.db.promptDao().insert(
+                                        PromptEntity(
+                                            projectId = projectId,
+                                            title = DemoProject.IDEA.take(50),
+                                            content = DemoProject.promptContent(),
+                                            language = "ar",
+                                            qualityScore = DemoProject.promptQuality(),
+                                            goal = "تطبيق كامل",
+                                            tech = "اقترح لي"
+                                        )
+                                    )
+                                    val characterId = container.cinematicBoards
+                                        .saveCharacter(DemoProject.characterCard())
+                                    container.cinematicBoards
+                                        .saveBoard(DemoProject.episodeBoard(characterId))
+                                }
+                                container.settings.setDemoProjectDone(true)
+                                container.logActivity("save", "إنشاء المشروع التجريبي الموجّه")
+                                retry++
+                                onProjects()
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                demoBusy = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Text(if (demoBusy) "جارٍ إنشاء المشروع التجريبي…" else "إنشاء المشروع التجريبي")
+                }
+                OutlinedButton(
+                    enabled = !demoBusy,
+                    onClick = { scope.launch { container.settings.setDemoProjectDone(true) } },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { Text("تخطي — سأبدأ بنفسي") }
             }
         }
 

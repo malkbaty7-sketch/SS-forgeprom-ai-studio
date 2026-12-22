@@ -13,6 +13,7 @@ import com.forgeprom.studio.domain.ProjectFilterMode
 import com.forgeprom.studio.domain.ProjectFilters
 import com.forgeprom.studio.domain.ProjectSearchFields
 import com.forgeprom.studio.domain.ProjectTags
+import com.forgeprom.studio.domain.SearchDebounce.debouncedQuery
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,6 +32,9 @@ class ProjectsViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _filter = MutableStateFlow(ProjectFilter())
     val filter: StateFlow<ProjectFilter> = _filter.asStateFlow()
+
+    /** نص البحث الخام للواجهة، ونسخته المؤجلة للترشيح الفعلي. */
+    private val _query = MutableStateFlow("")
 
     data class Notice(val text: String, val error: Boolean = false)
 
@@ -52,7 +56,8 @@ class ProjectsViewModel(private val container: AppContainer) : ViewModel() {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<UiState<List<ProjectEntity>>> = _retry.flatMapLatest { 
-        combine(allProjects, _filter) { all, filter ->
+        combine(allProjects, _filter, _query.debouncedQuery()) { all, baseFilter, query ->
+            val filter = baseFilter.copy(query = query)
             val filtered = all.filter { project ->
                 ProjectFilters.matches(
                     ProjectSearchFields(
@@ -69,10 +74,16 @@ class ProjectsViewModel(private val container: AppContainer) : ViewModel() {
         }.catch { emit(UiState.Error(it.message ?: "تعذّر تحميل المشاريع")) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
-    fun setQuery(query: String) { _filter.value = _filter.value.copy(query = query) }
+    fun setQuery(query: String) {
+        _filter.value = _filter.value.copy(query = query)
+        _query.value = query
+    }
     fun setMode(mode: ProjectFilterMode) { _filter.value = _filter.value.copy(mode = mode) }
     fun setTag(tag: String?) { _filter.value = _filter.value.copy(tag = tag) }
-    fun clearFilters() { _filter.value = ProjectFilter() }
+    fun clearFilters() {
+        _filter.value = ProjectFilter()
+        _query.value = ""
+    }
     fun retry() { _retry.value++ }
 
     fun create(name: String, description: String, tags: String) = mutate("أُنشئ المشروع.") {

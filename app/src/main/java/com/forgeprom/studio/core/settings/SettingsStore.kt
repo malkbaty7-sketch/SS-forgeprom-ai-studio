@@ -23,7 +23,9 @@ data class AppSettings(
     val engineCode: String = "local.rules",
     val engineAnalysis: String = "local.rules",
     val simpleOpaqueGlass: Boolean = false,
-    val reduceTransparency: Boolean = false
+    val reduceTransparency: Boolean = false,
+    /** أُنشئ المشروع التجريبي أو رُفض؛ لا يُعرض مجددًا عند أول تشغيل. */
+    val demoProjectDone: Boolean = false
 )
 
 private val Context.dataStore by preferencesDataStore(name = "forgeprom_settings")
@@ -43,6 +45,7 @@ class SettingsStore(private val context: Context) {
         val ENG_ANALYSIS = stringPreferencesKey("engine_analysis")
         val SIMPLE_OPAQUE_GLASS = booleanPreferencesKey("simple_opaque_glass")
         val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
+        val DEMO_PROJECT_DONE = booleanPreferencesKey("demo_project_done")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -56,7 +59,8 @@ class SettingsStore(private val context: Context) {
             engineCode = p[Keys.ENG_CODE] ?: "local.rules",
             engineAnalysis = p[Keys.ENG_ANALYSIS] ?: "local.rules",
             simpleOpaqueGlass = p[Keys.SIMPLE_OPAQUE_GLASS] ?: false,
-            reduceTransparency = p[Keys.REDUCE_TRANSPARENCY] ?: false
+            reduceTransparency = p[Keys.REDUCE_TRANSPARENCY] ?: false,
+            demoProjectDone = p[Keys.DEMO_PROJECT_DONE] ?: false
         )
     }
 
@@ -70,6 +74,10 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setReduceTransparency(enabled: Boolean) {
         context.dataStore.edit { it[Keys.REDUCE_TRANSPARENCY] = enabled }
+    }
+
+    suspend fun setDemoProjectDone(done: Boolean) {
+        context.dataStore.edit { it[Keys.DEMO_PROJECT_DONE] = done }
     }
 
     suspend fun setPromptLanguage(language: PromptLanguage) {

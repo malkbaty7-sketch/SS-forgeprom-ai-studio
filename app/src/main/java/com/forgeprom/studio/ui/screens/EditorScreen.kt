@@ -1,6 +1,5 @@
 package com.forgeprom.studio.ui.screens
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,11 +56,13 @@ fun EditorScreen(
     container: AppContainer,
     viewModel: EditorViewModel,
     promptId: Long,
-    onDone: () -> Unit
+    onDone: () -> Unit,
+    onOpenCinematic: () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsState()
     val versions by viewModel.versions.collectAsState()
     val context = LocalContext.current
+    val toast = com.forgeprom.studio.ui.components.LocalLiquidToast.current
 
     LaunchedEffect(promptId) { viewModel.load(promptId) }
 
@@ -240,6 +241,14 @@ fun EditorScreen(
             modifier = Modifier.fillMaxWidth()
         )
         OutlinedButton(onClick = { showScene = true }) { Text("توليد مشهد وذاكرة القصة") }
+        OutlinedButton(
+            onClick = {
+                container.session.cinematicPrefill =
+                    com.forgeprom.studio.domain.SceneToCinematic.fromScene(state.title, field.text)
+                onOpenCinematic()
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        ) { Text("حوّل المشهد إلى برومبت سينمائي") }
         OutlinedButton(onClick = { showWebSearch = true }) { Text("البحث على الإنترنت") }
         OutlinedButton(onClick = { showLocalScript = true }) { Text("تشغيل سكربت حسابي محلي") }
         undo?.let { previous ->
@@ -276,7 +285,7 @@ fun EditorScreen(
                 enabled = state.title.isNotBlank() && field.text.isNotBlank(),
                 onClick = {
                     viewModel.save {
-                        Toast.makeText(context, "تم الحفظ", Toast.LENGTH_SHORT).show()
+                        toast.showSuccess("تم الحفظ")
                         onDone()
                     }
                 }
@@ -286,7 +295,7 @@ fun EditorScreen(
             }
             OutlinedButton(onClick = {
                 if (Exporter.copyToClipboard(context, field.text))
-                    Toast.makeText(context, "تم النسخ إلى الحافظة", Toast.LENGTH_SHORT).show()
+                    toast.showSuccess("تم النسخ إلى الحافظة")
             }) { Text("نسخ") }
             if (versions.isNotEmpty()) {
                 OutlinedButton(onClick = { showVersions = true }) {
@@ -296,7 +305,7 @@ fun EditorScreen(
             OutlinedButton(onClick = {
                 val res = Exporter.export(context, state.title, field.text, "md")
                 res.onSuccess { uri -> Exporter.share(context, uri, "text/markdown", "مشاركة الموجه") }
-                    .onFailure { Toast.makeText(context, "فشل التصدير", Toast.LENGTH_SHORT).show() }
+                    .onFailure { toast.showError("فشل التصدير") }
             }) { Text("تصدير MD") }
             OutlinedButton(onClick = {
                 val payload = PromptFile.encode(
@@ -313,7 +322,7 @@ fun EditorScreen(
                     .onSuccess { uri ->
                         Exporter.share(context, uri, "application/json", "مشاركة ملف الموجّه")
                     }
-                    .onFailure { Toast.makeText(context, "فشل التصدير", Toast.LENGTH_SHORT).show() }
+                    .onFailure { toast.showError("فشل التصدير") }
             }) { Text("تصدير .forgeprom") }
         }
     }

@@ -256,6 +256,7 @@ fun ProjectChatScreen(
                     TextButton(onClick = { showCloudNotice = true }) { LocalizedText("كيف تُستخدم بيانات المشروع؟") }
                     TextButton(onClick = { showContinuityDialog = true }) { Text("ذاكرة المتابعة") }
                     val chatContext = androidx.compose.ui.platform.LocalContext.current
+                    val toast = com.forgeprom.studio.ui.components.LocalLiquidToast.current
                     TextButton(onClick = {
                         val md = com.forgeprom.studio.domain.MarkdownExporter.exportConversationMarkdown(
                             projectName = state.project?.name.orEmpty(),
@@ -264,7 +265,7 @@ fun ProjectChatScreen(
                             messages = messages.orEmpty()
                         )
                         com.forgeprom.studio.core.util.Exporter.copyToClipboard(chatContext, md)
-                        android.widget.Toast.makeText(chatContext, "تم نسخ المحادثة بصيغة Markdown", android.widget.Toast.LENGTH_SHORT).show()
+                        toast.showSuccess("تم نسخ المحادثة بصيغة Markdown")
                     }) { Text("نسخ Markdown") }
                 }
             }
