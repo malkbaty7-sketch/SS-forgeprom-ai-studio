@@ -755,7 +755,7 @@ object UiCatalog {
         "إنشاء موجه" to R.string.ui735,
         "إنشاء موجه من الصفر" to R.string.ui736,
         "ابدأ الخطوة الأولى: إنشاء موجه" to R.string.ui737,
-        "الإصدار 2.1.0" to R.string.ui738,
+        "الإصدار 2.2.0" to R.string.ui738,
         "السينمائي" to R.string.ui739,
         "السينمائي والمشاهد" to R.string.ui740,
         "القوالب" to R.string.ui741,

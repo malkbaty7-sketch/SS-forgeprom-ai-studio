@@ -38,7 +38,7 @@ fun AboutScreen(
     ) {
         ScreenHeading("Forgeprom Code Studio")
         Text(
-            "الإصدار 2.1.0",
+            "الإصدار 2.2.0",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
