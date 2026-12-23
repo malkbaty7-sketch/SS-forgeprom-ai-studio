@@ -42,6 +42,23 @@ data class BackupImportPlan(
         analysesToInsert.size + editorFilesToInsert.size + imageAnalysesToInsert.size +
             conversationsToInsert.size + messagesToInsert.size
 
+    /** v2.2 — إجماليات معاينة الاستعادة قبل أي تطبيق. */
+    val totalToInsert: Int get() =
+        projectsToInsert.size + promptsToInsert.size + attachmentsToInsert +
+            booksToInsert.size + partsToInsert.size + bookmarksToInsert.size +
+            charactersToInsert.size + episodesToInsert.size + shotsToInsert.size
+
+    val totalSkipped: Int get() =
+        projectsSkipped + booksSkipped + charactersSkipped + episodesSkipped
+
+    val isNoOp: Boolean get() = totalToInsert == 0
+
+    fun summaryAr(): String {
+        val tail = if (isNoOp) " — لا جديد في هذه النسخة." else "."
+        return "سيُضاف $totalToInsert عنصرًا ويُتخطى $totalSkipped موجودًا" + tail
+    }
+
+
     companion object {
         fun from(
             document: BackupDocument,

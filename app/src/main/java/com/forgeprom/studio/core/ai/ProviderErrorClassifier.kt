@@ -62,8 +62,37 @@ class ProviderCallException(
     val kind: ProviderFailureKind,
     val httpCode: Int? = null,
     override val message: String = kind.defaultMessageAr,
-    cause: Throwable? = null
+    cause: Throwable? = null,
+    /** v2.2 — مهلة إعادة المحاولة التي أعلنها المزوّد (Retry-After) إن وُجدت. */
+    val retryAfterSeconds: Long? = null
 ) : RuntimeException(message, cause)
+
+/**
+ * v2.2 — قراءة ترويسة Retry-After بصيغتيها (ثوانٍ أو تاريخ HTTP)
+ * بسقف ساعة؛ قيمة فاسدة أو ماضية تعني null لا انتظارًا وهميًا.
+ * لا تُستخدم لإعادة إرسال تلقائية: تُعرض للمستخدم ليقرر.
+ */
+object RetryAfter {
+    const val MAX_SECONDS = 3600L
+
+    fun parse(header: String?, nowMillis: Long = System.currentTimeMillis()): Long? {
+        val value = header?.trim().orEmpty()
+        if (value.isEmpty()) return null
+        value.toLongOrNull()?.let { seconds ->
+            return if (seconds in 1..MAX_SECONDS) seconds else null
+        }
+        val date = runCatching {
+            java.time.ZonedDateTime.parse(
+                value, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME
+            ).toInstant().toEpochMilli()
+        }.getOrNull() ?: return null
+        val seconds = (date - nowMillis + 999) / 1000
+        return if (seconds in 1..MAX_SECONDS) seconds else null
+    }
+
+    fun noticeAr(seconds: Long?): String =
+        if (seconds == null) "" else " أعلن المزوّد إعادة المحاولة بعد $seconds ثانية."
+}
 
 object ProviderErrorClassifier {
 

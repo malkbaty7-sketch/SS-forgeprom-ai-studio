@@ -38,7 +38,11 @@ object UiAnalysisEditor {
         text: String = ""
     ): UiAnalysisResult {
         if (analysis.elements.size >= MAX_ELEMENTS) return analysis
-        val nextId = "manual-" + (analysis.elements.count { it.id.startsWith("manual-") } + 1)
+        // v2.2 — أكبر لاحقة رقمية +1؛ العدّ وحده يصطدم بعد حذف عنصر وسطي.
+        val nextSuffix = analysis.elements.mapNotNull {
+            it.id.removePrefix("manual-").toIntOrNull()
+        }.maxOrNull()?.plus(1) ?: 1
+        val nextId = "manual-" + nextSuffix
         val lastBottom = analysis.elements.maxOfOrNull { it.bounds.y2 } ?: 0
         val top = (lastBottom + 20).coerceAtMost(920)
         val element = UiElement(
@@ -57,9 +61,15 @@ object UiAnalysisEditor {
      * تصميم أصلية، ويُصرَّح بذلك داخل الملف نفسه.
      */
     fun designTokensJson(analysis: UiAnalysisResult): String {
-        val colors = analysis.palette.joinToString(",\n") { color ->
-            "    \"${color.role.name.lowercase()}\": \"${color.hex.uppercase()}\""
-        }
+        // v2.2 — دور مكرر لا يطغى صامتًا، وقيمة ليست Hex صالحة لا
+        // تدخل JSON (قد تحمل علامات اقتباس من تحليل سحابي غير موثوق).
+        val hexPattern = Regex("^#[0-9A-Fa-f]{6}$")
+        val colors = analysis.palette
+            .filter { hexPattern.matches(it.hex.trim()) }
+            .distinctBy { it.role }
+            .joinToString(",\n") { color ->
+                "    \"${color.role.name.lowercase()}\": \"${color.hex.trim().uppercase()}\""
+            }
         val gaps = verticalGaps(analysis)
         return buildString {
             appendLine("{")

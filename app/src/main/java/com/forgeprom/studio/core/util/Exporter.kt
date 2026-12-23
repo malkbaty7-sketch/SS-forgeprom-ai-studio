@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import com.forgeprom.studio.domain.ExportSafety
 import java.io.File
 
 /**
@@ -19,8 +20,13 @@ object Exporter {
     fun exportBytes(context: Context, baseName: String, content: ByteArray, ext: String): Result<Uri> {
         return runCatching {
             val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-            val safe = baseName.replace(Regex("[\\\\/:*?\"<>|\\s]+"), "-").take(50).ifBlank { "prompt" }
-            val file = File(dir, safe + "-" + System.currentTimeMillis() + "." + ext)
+            // v2.2 — اسم وامتداد منقّيان مركزيًا: لا مسار ولا اسم محجوز.
+            val named = ExportSafety.safeFileName(baseName, ext, fallback = "prompt")
+            val dot = named.lastIndexOf('.')
+            val file = File(
+                dir,
+                named.substring(0, dot) + "-" + System.currentTimeMillis() + named.substring(dot)
+            )
             file.writeBytes(content)
             FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
         }
@@ -52,7 +58,7 @@ object Exporter {
     fun toJson(promptText: String, draftJson: String): String {
         return org.json.JSONObject()
             .put("app", "Forgeprom Code Studio")
-            .put("version", "1.0.0-mvp")
+            .put("version", "2.2.0")
             .put("prompt", promptText)
             .put("analysis", org.json.JSONObject(draftJson))
             .put("exportedAt", java.time.OffsetDateTime.now().toString())

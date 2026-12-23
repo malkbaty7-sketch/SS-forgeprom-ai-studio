@@ -51,7 +51,9 @@ data class BackupPreview(
     val projectsToInsert: Int,
     val projectsSkipped: Int,
     val booksSkipped: Int,
-    val cinematicSkipped: Int
+    val cinematicSkipped: Int,
+    /** v2.2 — ملخص خطة الدمج الكلي قبل التطبيق. */
+    val planSummaryAr: String = ""
 )
 
 /**
@@ -140,7 +142,8 @@ class BackupRepository(private val db: ForgepromDatabase) {
                 projectsToInsert = plan.projectsToInsert.size,
                 projectsSkipped = plan.projectsSkipped,
                 booksSkipped = plan.booksSkipped,
-                cinematicSkipped = plan.charactersSkipped + plan.episodesSkipped
+                cinematicSkipped = plan.charactersSkipped + plan.episodesSkipped,
+                planSummaryAr = plan.summaryAr()
             )
         }
 
@@ -254,7 +257,8 @@ class BackupRepository(private val db: ForgepromDatabase) {
                 },
                 booksSkipped = booksSkipped,
                 cinematicRestored = characterIdMap.size + episodeIdMap.size + shotsRestored,
-                cinematicSkipped = plan.charactersSkipped + plan.episodesSkipped
+                cinematicSkipped = plan.charactersSkipped + plan.episodesSkipped,
+                planSummaryAr = plan.summaryAr()
             )
         }
     }
