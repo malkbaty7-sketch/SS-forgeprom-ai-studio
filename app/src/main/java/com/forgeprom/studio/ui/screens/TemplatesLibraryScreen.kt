@@ -16,7 +16,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Icon
@@ -43,6 +46,8 @@ import com.forgeprom.studio.ui.components.LiquidGlassActionButton
 import com.forgeprom.studio.ui.components.LiquidGlassIconButton
 import com.forgeprom.studio.ui.components.LiquidPillTab
 import com.forgeprom.studio.ui.components.LocalLiquidToast
+import com.forgeprom.studio.ui.components.QuickLink
+import com.forgeprom.studio.ui.components.RelatedLinksSection
 import com.forgeprom.studio.ui.components.liquidGlassTextFieldColors
 import com.forgeprom.studio.ui.i18n.Text as LocalizedText
 import com.forgeprom.studio.ui.theme.LiquidGlassTheme
@@ -79,7 +84,10 @@ fun TemplatesLibraryScreen(
     onApply: (TemplateLibraryItem) -> Unit,
     onDeleteCustom: (String) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCreatePrompt: () -> Unit = {},
+    onOpenPromptLibrary: () -> Unit = {},
+    onOpenCinematic: () -> Unit = {}
 ) {
     val palette = LiquidGlassTheme.colors
     var deleting by remember { mutableStateOf<TemplateLibraryItem?>(null) }
@@ -139,10 +147,31 @@ fun TemplatesLibraryScreen(
                             tint = palette.textSecondary
                         )
                     },
+                    trailingIcon = if (query.isNotEmpty()) {
+                        {
+                            LiquidGlassIconButton(
+                                icon = Icons.Outlined.Clear,
+                                contentDescription = "مسح البحث",
+                                onClick = { onQueryChange("") },
+                                size = 40.dp,
+                                tint = palette.textSecondary
+                            )
+                        }
+                    } else {
+                        null
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(18.dp),
                     colors = liquidGlassTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            item(key = "templates-count") {
+                LocalizedText(
+                    text = "عدد القوالب المعروضة: " + visibleItems.size,
+                    color = palette.textSecondary,
+                    style = MaterialTheme.typography.labelMedium
                 )
             }
 
@@ -188,6 +217,16 @@ fun TemplatesLibraryScreen(
                         }
                     )
                 }
+            }
+
+            item(key = "templates-related") {
+                RelatedLinksSection(
+                    links = listOf(
+                        QuickLink(Icons.Outlined.AutoAwesome, "إنشاء موجه من الصفر", onCreatePrompt),
+                        QuickLink(Icons.Outlined.History, "مكتبة الموجهات", onOpenPromptLibrary),
+                        QuickLink(Icons.Outlined.Movie, "السينمائي", onOpenCinematic)
+                    )
+                )
             }
         }
     }
@@ -261,7 +300,10 @@ private fun TemplateGlassCard(
 fun TemplatesLibraryScreen(
     container: AppContainer,
     onApply: (PromptBuilderSeed) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onCreatePrompt: () -> Unit = {},
+    onOpenPromptLibrary: () -> Unit = {},
+    onOpenCinematic: () -> Unit = {}
 ) {
     val customTemplates by container.customTemplates.templates.collectAsState()
     val toast = LocalLiquidToast.current
@@ -314,7 +356,10 @@ fun TemplatesLibraryScreen(
             container.customTemplates.delete(id)
             toast.show("تم حذف القالب المخصّص", GlassNoticeTone.Success)
         },
-        onBack = onBack
+        onBack = onBack,
+        onCreatePrompt = onCreatePrompt,
+        onOpenPromptLibrary = onOpenPromptLibrary,
+        onOpenCinematic = onOpenCinematic
     )
 }
 

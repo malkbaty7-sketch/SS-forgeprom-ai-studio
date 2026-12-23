@@ -27,7 +27,12 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Save
@@ -84,6 +89,8 @@ import com.forgeprom.studio.ui.components.LiquidTopMenuButton
 import com.forgeprom.studio.ui.components.LiquidGlassNoticeBanner
 import com.forgeprom.studio.ui.components.LiquidGlassSecondaryButton
 import com.forgeprom.studio.ui.components.LiquidPillTab
+import com.forgeprom.studio.ui.components.QuickLink
+import com.forgeprom.studio.ui.components.RelatedLinksSection
 import com.forgeprom.studio.ui.components.ScreenNotice
 import com.forgeprom.studio.ui.components.liquidGlassTextFieldColors
 import com.forgeprom.studio.ui.i18n.Text as LocalizedText
@@ -509,12 +516,20 @@ fun ResultScreen(
     onBack: () -> Unit = {},
     onRegenerate: () -> Unit = {},
     viewModel: GenerationViewModel? = null,
-    onOpenMenu: (() -> Unit)? = null
+    onOpenMenu: (() -> Unit)? = null,
+    onOpenProjects: () -> Unit = {},
+    onCreateNew: () -> Unit = {},
+    onOpenTemplates: () -> Unit = {},
+    onOpenPromptLibrary: () -> Unit = {},
+    onOpenEditor: (Long) -> Unit = {}
 ) {
     val session = container.session
     val draft = session.draft
     if (session.promptText.isBlank() || draft == null) {
-        ScreenNotice("لا توجد نتيجة لعرضها. ارجع إلى التوليد وأنشئ موجّهًا جديدًا.")
+        ScreenNotice(
+            "لا توجد نتيجة لعرضها. ارجع إلى التوليد وأنشئ موجّهًا جديدًا.",
+            action = "إنشاء جديد"
+        ) { onCreateNew() }
         return
     }
 
@@ -566,7 +581,7 @@ fun ResultScreen(
         isSaved = false
     }
 
-    fun saveToProject() {
+    fun saveToProject(openEditorAfterSave: Boolean = false) {
         if (saving || promptText.isBlank()) return
         saving = true
         saveError = false
@@ -574,11 +589,12 @@ fun ResultScreen(
         val content = promptText
         scope.launch {
             try {
+                var savedPromptId = 0L
                 val projectId = container.db.withTransaction {
                     val id = container.db.projectDao().insert(
                         ProjectEntity(name = name, description = draft.summary, kind = "prompt")
                     )
-                    container.db.promptDao().insert(
+                    savedPromptId = container.db.promptDao().insert(
                         PromptEntity(
                             projectId = id,
                             title = draft.summary.take(50),
@@ -632,7 +648,8 @@ fun ResultScreen(
                 container.logActivity("save", "حفظ موجه في مشروع: " + name)
                 toast.showSuccess("تم الحفظ في المشروع")
                 isSaved = true
-                onSaved(projectId)
+                if (openEditorAfterSave && savedPromptId > 0L) onOpenEditor(savedPromptId)
+                else onSaved(projectId)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -666,7 +683,7 @@ fun ResultScreen(
                 toast.showSuccess("تم النسخ إلى الحافظة")
             }
         },
-        onSaveToProject = ::saveToProject,
+        onSaveToProject = { saveToProject() },
         onRegenerate = {
             isSaved = false
             saveError = false
@@ -685,7 +702,14 @@ fun ResultScreen(
                 saving = saving,
                 saveError = saveError,
                 generationError = generationState?.error,
-                onExport = { format -> export(context, container, promptText, format, toast) }
+                onExport = { format -> export(context, container, promptText, format, toast) },
+                onSaveAndOpenEditor = { saveToProject(openEditorAfterSave = true) },
+                relatedLinks = listOf(
+                    QuickLink(Icons.Outlined.Folder, "مشاريعي", onOpenProjects),
+                    QuickLink(Icons.Outlined.AutoAwesome, "إنشاء جديد", onCreateNew),
+                    QuickLink(Icons.Outlined.Widgets, "القوالب", onOpenTemplates),
+                    QuickLink(Icons.Outlined.History, "مكتبة الموجهات", onOpenPromptLibrary)
+                )
             )
         }
     )
@@ -700,7 +724,9 @@ private fun ResultWorkspaceFooter(
     saving: Boolean,
     saveError: Boolean,
     generationError: String?,
-    onExport: (String) -> Unit
+    onExport: (String) -> Unit,
+    onSaveAndOpenEditor: () -> Unit = {},
+    relatedLinks: List<QuickLink> = emptyList()
 ) {
     val colors = LiquidGlassTheme.colors
     Column(
@@ -786,6 +812,12 @@ private fun ResultWorkspaceFooter(
                 ResultDetailSection("اقتراحات التحسين", it.suggestions)
             }
         }
+
+        RelatedLinksSection(
+            links = listOf(
+                QuickLink(Icons.Outlined.Edit, "حفظ وفتح في المحرر", onSaveAndOpenEditor)
+            ) + relatedLinks
+        )
     }
 }
 
