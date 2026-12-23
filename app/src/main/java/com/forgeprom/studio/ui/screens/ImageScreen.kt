@@ -35,7 +35,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Delete
@@ -108,6 +111,8 @@ import com.forgeprom.studio.ui.components.LiquidGlassSurface
 import com.forgeprom.studio.ui.components.LiquidPillTab
 import com.forgeprom.studio.ui.components.LiquidTopMenuButton
 import com.forgeprom.studio.ui.components.LocalLiquidToast
+import com.forgeprom.studio.ui.components.QuickLink
+import com.forgeprom.studio.ui.components.RelatedLinksSection
 import com.forgeprom.studio.ui.components.liquidGlassTextFieldColors
 import com.forgeprom.studio.ui.i18n.Text as LocalizedText
 import com.forgeprom.studio.ui.state.GenerationViewModel
@@ -259,7 +264,10 @@ fun ImageScreen(
     generationViewModel: GenerationViewModel,
     onUseAnalysis: () -> Unit,
     onBack: () -> Unit = {},
-    onOpenMenu: (() -> Unit)? = null
+    onOpenMenu: (() -> Unit)? = null,
+    onCreatePrompt: () -> Unit = {},
+    onOpenProjects: () -> Unit = {},
+    onOpenTemplates: () -> Unit = {}
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val settings by container.settings.settings.collectAsStateWithLifecycle(
@@ -688,6 +696,16 @@ fun ImageScreen(
 
                     item(key = "feature-status") {
                         ImageFeatureStatusCard()
+                    }
+
+                    item(key = "image-related") {
+                        RelatedLinksSection(
+                            links = listOf(
+                                QuickLink(Icons.Outlined.AutoAwesome, "إنشاء موجه", onCreatePrompt),
+                                QuickLink(Icons.Outlined.Folder, "المشاريع", onOpenProjects),
+                                QuickLink(Icons.Outlined.Widgets, "القوالب", onOpenTemplates)
+                            )
+                        )
                     }
                 }
             }
