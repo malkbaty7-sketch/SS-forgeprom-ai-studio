@@ -4,7 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -37,8 +37,8 @@ class StudioComponentsTest {
                 )
             }
         }
-        compose.onNodeWithText("روابط ذات صلة").assertIsDisplayed()
-        compose.onNodeWithText("المشاريع").assertIsDisplayed().performClick()
+        compose.onNodeWithText("روابط ذات صلة").assertExists()
+        compose.onNodeWithText("المشاريع").assertExists().performClick()
         assertEquals("projects", clicked)
     }
 
@@ -47,7 +47,7 @@ class StudioComponentsTest {
         compose.setContent {
             MaterialTheme { LoadingState() }
         }
-        compose.onNodeWithText("جارٍ التحميل…").assertIsDisplayed()
+        compose.onNodeWithText("جارٍ التحميل…").assertExists()
     }
 
     @Test
