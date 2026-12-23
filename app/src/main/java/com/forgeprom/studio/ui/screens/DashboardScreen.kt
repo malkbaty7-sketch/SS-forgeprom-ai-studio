@@ -13,6 +13,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.History
@@ -53,6 +56,7 @@ import com.forgeprom.studio.ui.components.EmptyState
 import com.forgeprom.studio.ui.components.ErrorState
 import com.forgeprom.studio.ui.components.QuickActionCard
 import com.forgeprom.studio.ui.components.ScreenHeading
+import com.forgeprom.studio.ui.components.SectionHeader
 import com.forgeprom.studio.ui.components.SectionCard
 import com.forgeprom.studio.ui.components.SkeletonCard
 import com.forgeprom.studio.ui.components.StatCard
@@ -88,7 +92,9 @@ fun DashboardScreen(
     onAbout: () -> Unit,
     onPromptHistory: () -> Unit,
     onStoryBooks: () -> Unit,
-    onCinematic: () -> Unit
+    onCinematic: () -> Unit,
+    onBackup: () -> Unit = {},
+    onModels: () -> Unit = {}
 ) {
     var retry by remember { mutableStateOf(0) }
     var demoBusy by remember { mutableStateOf(false) }
@@ -212,6 +218,30 @@ fun DashboardScreen(
             onAction = onCreate
         )
 
+        if (stats.projects == 0) {
+            SectionCard("رحلة أول استخدام", icon = Icons.Outlined.AutoAwesome) {
+                Text(
+                    "١) أنشئ موجهًا من فكرتك بالعربية — يعمل محليًا دون إنترنت.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "٢) راجع التحليل والأسئلة المؤثرة وعدّل الافتراضات المعلنة.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "٣) احفظ النتيجة في مشروع لتفتحها لاحقًا في المحرر أو المحادثات.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = onCreate,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { Text("ابدأ الخطوة الأولى: إنشاء موجه") }
+            }
+        }
+
         BentoGlassCard(
             tintColor = LiquidGlassTheme.colors.accentGold,
             onClick = onTemplates,
@@ -240,7 +270,16 @@ fun DashboardScreen(
             StatCard(Icons.Outlined.History, stats.activities.toString(), "نشاطات", Modifier.weight(1f))
         }
 
+        SectionHeader("أقسام الاستوديو", icon = Icons.Outlined.Widgets)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuickActionCard(
+                icon = Icons.Outlined.AutoAwesome,
+                title = "إنشاء موجه جديد",
+                subtitle = "من فكرة عربية إلى موجه احترافي",
+                onClick = onCreate,
+                compact = true,
+                modifier = Modifier.weight(1f)
+            )
             QuickActionCard(
                 icon = Icons.Outlined.Folder,
                 title = "المشاريع",
@@ -249,6 +288,44 @@ fun DashboardScreen(
                 compact = true,
                 modifier = Modifier.weight(1f)
             )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuickActionCard(
+                icon = Icons.Outlined.Movie,
+                title = "برومبتات فيديو سينمائي",
+                subtitle = "صورة وحركة وسلبي — محليًا دون إنترنت",
+                onClick = onCinematic,
+                compact = true,
+                modifier = Modifier.weight(1f)
+            )
+            QuickActionCard(
+                icon = Icons.Outlined.Widgets,
+                title = "القوالب",
+                subtitle = "قوالب جاهزة تُطبّق بضغطة واحدة",
+                onClick = onTemplates,
+                compact = true,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuickActionCard(
+                icon = Icons.Outlined.History,
+                title = "مكتبة الموجهات",
+                subtitle = "الموجهات السابقة المحفوظة",
+                onClick = onPromptHistory,
+                compact = true,
+                modifier = Modifier.weight(1f)
+            )
+            QuickActionCard(
+                icon = Icons.Outlined.MenuBook,
+                title = "مكتبة الكتب",
+                subtitle = "كتب PDF وEPUB محلية",
+                onClick = onStoryBooks,
+                compact = true,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             QuickActionCard(
                 icon = Icons.Outlined.Image,
                 title = "تحليل صورة واجهة",
@@ -257,22 +334,22 @@ fun DashboardScreen(
                 compact = true,
                 modifier = Modifier.weight(1f)
             )
+            QuickActionCard(
+                icon = Icons.Outlined.Backup,
+                title = "النسخ الاحتياطي",
+                subtitle = "تصدير واستعادة بياناتك محليًا",
+                onClick = onBackup,
+                compact = true,
+                modifier = Modifier.weight(1f)
+            )
         }
         QuickActionCard(
-            icon = Icons.Outlined.Movie,
-            title = "برومبتات فيديو سينمائي",
-            subtitle = "صورة وحركة وسلبي — محليًا دون إنترنت",
-            onClick = onCinematic,
+            icon = Icons.Outlined.Memory,
+            title = "المحركات والمزوّدون",
+            subtitle = "المحلي يعمل دون إنترنت؛ السحابة بموافقتك فقط",
+            onClick = onModels,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedButton(onClick = onPromptHistory, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Outlined.History, contentDescription = null)
-            Text("الموجهات السابقة المحفوظة", Modifier.padding(start = 8.dp))
-        }
-        OutlinedButton(onClick = onStoryBooks, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Outlined.MenuBook, contentDescription = null)
-            Text("مكتبة الكتب المحلية", Modifier.padding(start = 8.dp))
-        }
 
         SectionCard("آخر النشاطات", icon = Icons.Outlined.History) {
             val current = load
@@ -282,7 +359,9 @@ fun DashboardScreen(
                 activities == null -> ErrorState("تعذّر تحميل النشاطات.", onRetry = { retry++ })
                 activities.isEmpty() -> EmptyState(
                     "لا نشاطات بعد — ابدأ بإنشاء موجه جديد.",
-                    icon = Icons.Outlined.Inbox
+                    icon = Icons.Outlined.Inbox,
+                    actionLabel = "إنشاء موجه جديد",
+                    onAction = onCreate
                 )
                 else -> activities.forEach { a ->
                     ActivityRow(
