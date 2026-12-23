@@ -11,6 +11,12 @@ object EndpointPolicy {
 
     private val LOCAL_HOSTS = setOf("localhost", "127.0.0.1", "10.0.2.2")
 
+    // v2.2 — عناوين بيانات وصفية سحابية ورابط محلي: لا مزوّد شرعيًا
+    // عليها، ومنعها يغلق باب SSRF بمفتاح المستخدم نفسه.
+    private val BLOCKED_HOSTS = setOf(
+        "169.254.169.254", "metadata.google.internal", "metadata.goog"
+    )
+
     /** null يعني أن العنوان مقبول؛ وإلا رسالة عربية جاهزة للعرض. */
     fun validateBaseUrl(raw: String): String? {
         val value = raw.trim()
@@ -21,6 +27,9 @@ object EndpointPolicy {
         if (uri.query != null || uri.fragment != null) return "أزل الاستعلام أو الجزء (#) من العنوان."
         val scheme = uri.scheme?.lowercase() ?: return "أضف https:// إلى بداية العنوان."
         val host = uri.host ?: return "العنوان بلا اسم مضيف صالح."
+        if (host.lowercase() in BLOCKED_HOSTS || host.startsWith("169.254.")) {
+            return "هذا العنوان محظور لأسباب أمنية."
+        }
         return when {
             scheme == "https" -> null
             scheme == "http" && host.lowercase() in LOCAL_HOSTS -> null

@@ -71,7 +71,7 @@ object IdeaAnalyzer {
     fun analyze(idea: String, goal: String, tech: String): AnalysisDraft {
         val normalized = ArabicSearch.normalize(idea)
         val intent = detectIntent(normalized, goal)
-        val matched = featureRules.filter { (_, keys) -> keys.any { normalized.contains(ArabicSearch.normalize(it)) } }
+        val matched = featureRules.filter { (_, keys) -> keys.any { hasPositive(normalized, it) } }
         val features = matched.map { it.first }
             .ifEmpty { listOf("ميزة أساسية وفق وصف المستخدم") }
 
@@ -129,6 +129,33 @@ object IdeaAnalyzer {
             questions = questions.distinct().take(3)
         )
     }
+
+    /**
+     * v2.2 — مطابقة واعية بالنفي: «بدون دفع» أو «لا أريد حسابات» لا
+     * تُكتشف ميزةً. يكفي ظهور واحد غير منفي لاعتبار الميزة مطلوبة.
+     */
+    internal fun hasPositive(normalized: String, keyword: String): Boolean {
+        val key = ArabicSearch.normalize(keyword)
+        if (key.isEmpty()) return false
+        var from = 0
+        while (true) {
+            val at = normalized.indexOf(key, from)
+            if (at < 0) return false
+            val before = normalized.substring((at - 18).coerceAtLeast(0), at)
+            val negated = NEGATIONS.any { neg ->
+                val n = ArabicSearch.normalize(neg)
+                before.endsWith(n) || before.contains("$n ") &&
+                    before.substringAfterLast("$n ").length <= 8
+            }
+            if (!negated) return true
+            from = at + key.length
+        }
+    }
+
+    private val NEGATIONS = listOf(
+        "بدون", "دون", "بلا", "لا أريد", "لا اريد", "لا يحتاج", "لا حاجة",
+        "ليس", "من غير", "غير مطلوب", "استبعد", "without", "no "
+    )
 
     private fun detectIntent(normalized: String, goal: String): String {
         if (goal != "غير متأكد") return goal

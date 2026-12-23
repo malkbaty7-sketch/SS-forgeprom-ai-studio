@@ -129,5 +129,12 @@ internal fun localNeuralPrompt(request: GenerationRequest): String = buildString
     appendLine("Request: ${request.instruction}")
     if (request.goal.isNotBlank()) appendLine("Goal: ${request.goal}")
     if (request.tech.isNotBlank()) appendLine("Technology: ${request.tech}")
-    if (request.projectContext.isNotBlank()) appendLine("Context: ${request.projectContext}")
+    if (request.projectContext.isNotBlank()) {
+        // v2.2 — سياق طويل يُقصّ بعلامة صريحة بدل رفض الطلب كله.
+        val fit = NeuralPromptBudget.fit(
+            listOf(request.projectContext),
+            budgetTokens = NeuralPromptBudget.INPUT_BUDGET_TOKENS / 2
+        )
+        appendLine("Context: ${fit.text}")
+    }
 }

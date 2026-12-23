@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import com.forgeprom.studio.domain.TemplatePackCodec
 import java.util.UUID
 
 /** User-defined reusable prompt template supporting {{placeholder}} variables. */
@@ -46,6 +47,26 @@ class CustomTemplateStore internal constructor(private val prefs: SharedPreferen
         if (idx >= 0) current[idx] = template else current.add(0, template)
         persist(current)
         return template
+    }
+
+    /** v2.2 — تصدير كل القوالب المخصصة حزمة JSON واحدة قابلة للمشاركة. */
+    fun exportPack(exportedAt: String): String =
+        TemplatePackCodec.encode(_templates.value, exportedAt)
+
+    /**
+     * v2.2 — استيراد حزمة: تُضاف القوالب الجديدة فقط؛ الموجود بعنوان
+     * وجسم مطابقين يُتخطى ولا يُستبدل. يعيد (أُضيف، تُخطي).
+     */
+    fun importPack(text: String): Pair<Int, Int> {
+        val result = TemplatePackCodec.decode(text)
+        val existing = _templates.value
+            .map { it.title.trim() + "\u0000" + it.body.trim() }.toMutableSet()
+        val fresh = result.templates.filter {
+            existing.add(it.title.trim() + "\u0000" + it.body.trim())
+        }
+        if (fresh.isNotEmpty()) persist(fresh + _templates.value)
+        return fresh.size to (result.skipped + result.duplicates +
+            (result.templates.size - fresh.size))
     }
 
     fun delete(id: String) {

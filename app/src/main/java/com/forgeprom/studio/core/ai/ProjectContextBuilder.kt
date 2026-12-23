@@ -59,8 +59,11 @@ internal object ProjectContextBuilder {
             }
         }
 
+        // v2.2 — أقسام مكررة حرفيًا (موجّه محفوظ مرتين مثلًا) لا
+        // تستهلك ميزانية السياق مرتين ولا تربك النموذج بتكرار.
+        val uniqueSections = sections.distinct()
         val result = StringBuilder()
-        for (section in sections) {
+        for (section in uniqueSections) {
             val separator = if (result.isEmpty()) "" else "\n\n"
             val remaining = maxChars - result.length - separator.length
             if (remaining <= 0) break

@@ -31,19 +31,23 @@ object BookSearch {
         parts.forEachIndexed { partIndex, content ->
             val (normalized, map) = normalizeWithMap(content)
             var occurrences = 0
+            var termsFound = 0
             var firstAt = -1
             var firstTerm = ""
             var lastAt = -1
             for (term in terms) {
                 var from = 0
+                var termFound = false
                 while (true) {
                     val at = normalized.indexOf(term, from)
                     if (at < 0) break
                     occurrences++
+                    termFound = true
                     if (firstAt < 0 || at < firstAt) { firstAt = at; firstTerm = term }
                     if (at > lastAt) lastAt = at
                     from = at + term.length
                 }
+                if (termFound) termsFound++
             }
             if (occurrences == 0 || firstAt < 0) return@forEachIndexed
             val originalStart = map.getOrElse(firstAt) { 0 }
@@ -52,13 +56,17 @@ object BookSearch {
             val snippetEnd = (originalEnd + CONTEXT_CHARS).coerceAtMost(content.length)
             val span = if (lastAt > firstAt) lastAt - firstAt else 0
             val proximityBonus = if (terms.size > 1 && span in 1..400) 20 else 0
+            // v2.2 — جزء يحوي كل المصطلحات يتقدم على جزء يكرر مصطلحًا
+            // واحدًا كثيرًا، والتكرار نفسه مسقوف حتى لا يهيمن جزء ضخم.
+            val allTermsBonus = if (terms.size > 1 && termsFound == terms.size) 200 else 0
+            val cappedOccurrences = minOf(occurrences, 20)
             hits += Hit(
                 partIndex = partIndex,
                 occurrences = occurrences,
                 snippet = content.substring(snippetStart, snippetEnd).replace('\n', ' '),
                 matchStartInSnippet = originalStart - snippetStart,
                 matchLength = (originalEnd - originalStart).coerceAtLeast(1),
-                score = occurrences * 10 + proximityBonus - partIndex / 100
+                score = cappedOccurrences * 10 + proximityBonus + allTermsBonus + termsFound * 15 - partIndex / 100
             )
         }
         return hits.sortedWith(

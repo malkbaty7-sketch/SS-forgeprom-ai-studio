@@ -413,5 +413,6 @@ private fun previewText(preview: BackupPreview): String {
         "سيُضاف " + preview.projectsToInsert + " مشروعاً جديدًا، ويُتخطى " +
         preview.projectsSkipped + " مشروعاً موجوداً و" + preview.booksSkipped +
         " كتاباً موجوداً و" + preview.cinematicSkipped + " عنصرًا سينمائيًا موجوداً.\n" +
+        preview.planSummaryAr + "\n" +
         "الاستعادة دمج فقط ولن تُحذف بياناتك الحالية. هل تريد المتابعة؟"
 }

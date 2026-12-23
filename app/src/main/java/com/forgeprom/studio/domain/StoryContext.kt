@@ -37,10 +37,16 @@ object StoryContext {
     fun rank(brief: String, notes: String, limit: Int = 3): List<RankedPassage> {
         val query = tokens(brief).distinct()
         if (query.isEmpty()) return emptyList()
+        // v2.2 — مقاطع شبه مكررة لا تملأ خانات السياق بنفس المعلومة.
+        val seenTokenSets = mutableSetOf<Set<String>>()
         val passages = notes.split(punctuation)
             .map(String::trim)
             .filter(String::isNotEmpty)
             .distinct()
+            .filter { passage ->
+                val key = tokens(passage).toSet()
+                key.isEmpty() || seenTokenSets.add(key)
+            }
         if (passages.isEmpty()) return emptyList()
 
         val documentFrequency = query.associateWith { term ->
