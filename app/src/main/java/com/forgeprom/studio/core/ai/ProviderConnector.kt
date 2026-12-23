@@ -255,7 +255,12 @@ class ProviderConnector(
                 val raw = resp.body.readBoundedString()
                 if (!resp.isSuccessful) {
                     val kind = ProviderErrorClassifier.classifyHttp(resp.code, raw.take(400))
-                    throw ProviderCallException(kind, resp.code, "${kind.defaultMessageAr} (HTTP ${resp.code})")
+                    throw ProviderCallException(
+                        kind, resp.code,
+                        "${kind.defaultMessageAr} (HTTP ${resp.code})" +
+                            RetryAfter.noticeAr(RetryAfter.parse(resp.header("Retry-After"))),
+                        retryAfterSeconds = RetryAfter.parse(resp.header("Retry-After"))
+                    )
                 }
                 val text = extractGeneratedText(connection.protocol, raw)
                 UiAnalysisParser.parse(text, AnalysisSource.CLOUD, "${connection.name} ($effectiveModel)")
@@ -310,7 +315,12 @@ class ProviderConnector(
             val body = resp.body.readBoundedString()
             if (!resp.isSuccessful) {
                 val kind = ProviderErrorClassifier.classifyHttp(resp.code, body.take(500))
-                throw ProviderCallException(kind, resp.code, "${kind.defaultMessageAr} (HTTP ${resp.code})")
+                throw ProviderCallException(
+                        kind, resp.code,
+                        "${kind.defaultMessageAr} (HTTP ${resp.code})" +
+                            RetryAfter.noticeAr(RetryAfter.parse(resp.header("Retry-After"))),
+                        retryAfterSeconds = RetryAfter.parse(resp.header("Retry-After"))
+                    )
             }
             extractGeneratedText(connection.protocol, body)
         }
@@ -332,7 +342,12 @@ class ProviderConnector(
             if (!resp.isSuccessful) {
                 val body = resp.body.readBoundedString()
                 val kind = ProviderErrorClassifier.classifyHttp(resp.code, body.take(500))
-                throw ProviderCallException(kind, resp.code, "${kind.defaultMessageAr} (HTTP ${resp.code})")
+                throw ProviderCallException(
+                        kind, resp.code,
+                        "${kind.defaultMessageAr} (HTTP ${resp.code})" +
+                            RetryAfter.noticeAr(RetryAfter.parse(resp.header("Retry-After"))),
+                        retryAfterSeconds = RetryAfter.parse(resp.header("Retry-After"))
+                    )
             }
             val source = resp.body?.source()
                 ?: throw ProviderCallException(ProviderFailureKind.PROTOCOL_INCOMPATIBLE)
