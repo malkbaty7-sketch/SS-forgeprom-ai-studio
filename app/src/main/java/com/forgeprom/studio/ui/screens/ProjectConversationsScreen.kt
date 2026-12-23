@@ -49,6 +49,9 @@ import com.forgeprom.studio.core.data.ProjectConversationEntity
 import com.forgeprom.studio.ui.components.EmptyState
 import com.forgeprom.studio.ui.components.PrimaryActionButton
 import com.forgeprom.studio.ui.components.ScreenHeading
+import androidx.compose.material.icons.outlined.Folder
+import com.forgeprom.studio.ui.components.QuickLink
+import com.forgeprom.studio.ui.components.RelatedLinksSection
 import com.forgeprom.studio.ui.components.ScreenNotice
 import com.forgeprom.studio.ui.i18n.Text as LocalizedText
 import com.forgeprom.studio.ui.state.ConversationsViewModel
@@ -64,7 +67,9 @@ fun ProjectConversationsScreen(
     container: AppContainer,
     viewModel: ConversationsViewModel,
     projectId: Long,
-    onOpenConversation: (Long) -> Unit
+    onOpenConversation: (Long) -> Unit,
+    onOpenProjectDetail: (Long) -> Unit = {},
+    onOpenProjects: () -> Unit = {}
 ) {
     val conversations by viewModel.conversations(projectId).collectAsState()
     val error by viewModel.error.collectAsState()
@@ -83,7 +88,7 @@ fun ProjectConversationsScreen(
     }
 
     if (projectMissing) {
-        ScreenNotice("المشروع غير موجود أو حُذف.")
+        ScreenNotice("المشروع غير موجود أو حُذف.", action = "كل المشاريع") { onOpenProjects() }
         return
     }
 
@@ -118,6 +123,12 @@ fun ProjectConversationsScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         error?.let { ScreenNotice(it) }
+        RelatedLinksSection(
+            links = listOf(
+                QuickLink(Icons.Outlined.Folder, "تفاصيل المشروع") { onOpenProjectDetail(projectId) },
+                QuickLink(Icons.Outlined.Folder, "كل المشاريع", onOpenProjects)
+            )
+        )
 
         when (val state = conversations) {
             is UiState.Loading -> ScreenNotice("جارٍ تحميل المحادثات…", loading = true)
