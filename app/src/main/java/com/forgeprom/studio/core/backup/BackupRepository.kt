@@ -28,7 +28,8 @@ data class RestoreReport(
     val booksRestored: Int = 0,
     val booksSkipped: Int = 0,
     val cinematicRestored: Int = 0,
-    val cinematicSkipped: Int = 0
+    val cinematicSkipped: Int = 0,
+    val planSummaryAr: String = ""
 ) {
     val totalRestored: Int get() =
         projectsRestored + promptsRestored + attachmentsRestored + booksRestored + cinematicRestored
