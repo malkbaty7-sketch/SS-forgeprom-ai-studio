@@ -24,7 +24,9 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
@@ -326,6 +328,15 @@ fun AppNavHost(container: AppContainer, onSignOut: () -> Unit = {}) {
                             },
                             LiquidTopMenuItem("صانع برومبتات الفيديو", Icons.Outlined.Movie, colors.accentPrimary) {
                                 nav.navigate(Destinations.CINEMATIC)
+                            },
+                            LiquidTopMenuItem("مكتبة الموجهات", Icons.Outlined.History, colors.accentCyan) {
+                                nav.navigate(Destinations.PROMPT_LIBRARY)
+                            },
+                            LiquidTopMenuItem("مكتبة الكتب", Icons.Outlined.MenuBook, colors.accentGold) {
+                                nav.navigate(Destinations.STORY_BOOKS)
+                            },
+                            LiquidTopMenuItem("النسخ الاحتياطي", Icons.Outlined.Backup, colors.actionBlue) {
+                                nav.navigate(Destinations.BACKUP)
                             },
                             LiquidTopMenuItem("المحركات", Icons.Outlined.Cloud, colors.actionBlue) {
                                 select(Destinations.MODELS)
