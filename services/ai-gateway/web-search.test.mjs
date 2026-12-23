@@ -39,3 +39,22 @@ test('missing Brave configuration or a provider failure does not produce fake re
   const search = createWebSearch('test-key', async () => ({ ok: false }));
   await assert.rejects(search('test'), /provider unavailable/);
 });
+
+test('v2.2 search results strip tracking params, fragments and HTML', async () => {
+  const { canonicalSearchUrl, cleanSearchText } = await import('./web-search.mjs');
+  assert.equal(
+    canonicalSearchUrl('https://example.com/a?utm_source=x&id=3#frag'),
+    'https://example.com/a?id=3');
+  assert.equal(canonicalSearchUrl('http://example.com/'), null);
+  assert.equal(cleanSearchText('<strong>سد</strong> &amp; مأرب', 100), 'سد & مأرب');
+  const search = createWebSearch('test-key', async () => ({
+    ok: true,
+    json: async () => ({ web: { results: [
+      { title: '<b>أ</b>', url: 'https://example.com/a?utm_campaign=z', description: '<i>وصف</i>' },
+      { title: 'مكرر', url: 'https://example.com/a?fbclid=1' },
+    ] } }),
+  }));
+  const results = await search('سد');
+  assert.equal(results.length, 1);
+  assert.deepEqual(results[0], { url: 'https://example.com/a', title: 'أ', snippet: 'وصف' });
+});
