@@ -17,6 +17,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 
 internal class BillingHttpException(val status: Int) : java.io.IOException()
 internal class UsageHttpException(val status: Int) : java.io.IOException()

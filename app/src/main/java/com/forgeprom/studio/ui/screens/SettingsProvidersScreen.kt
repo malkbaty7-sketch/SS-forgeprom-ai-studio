@@ -598,7 +598,7 @@ private fun SettingsGlassPane(
             )
             PrivacyReport.build(
                 cloudConsent = settings.cloudConsent,
-                connections = hubState.connections.map { conn ->
+                connections = hubSnapshot.connections.map { conn ->
                     PrivacyReport.ConnectionSummary(
                         name = conn.name,
                         isLocal = ProviderHttp.isLocalEndpoint(conn.baseUrl),
