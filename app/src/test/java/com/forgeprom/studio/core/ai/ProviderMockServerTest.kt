@@ -58,7 +58,7 @@ class ProviderMockServerTest {
 
     // ---- توليد غير متدفق لكل بروتوكول ----
 
-    @Test fun openAiGenerateParsesTextAndSendsKeyHeader() = runBlocking {
+    @Test fun openAiGenerateParsesTextAndSendsKeyHeader(): Unit = runBlocking {
         server.enqueue(json("""{"choices":[{"message":{"content":"مرحبا"}}]}"""))
         val text = connector().generate(connection(ProviderProtocol.OPENAI_COMPAT), "k-test", "mock-model", request)
         assertEquals("مرحبا", text)
@@ -67,14 +67,14 @@ class ProviderMockServerTest {
         assertTrue(recorded.path!!.endsWith("/chat/completions"))
     }
 
-    @Test fun geminiGenerateParsesText() = runBlocking {
+    @Test fun geminiGenerateParsesText(): Unit = runBlocking {
         server.enqueue(json("""{"candidates":[{"content":{"parts":[{"text":"أهلا"}]}}]}"""))
         val text = connector().generate(connection(ProviderProtocol.GEMINI), "k-test", "mock-model", request)
         assertEquals("أهلا", text)
         assertEquals("k-test", server.takeRequest().getHeader("x-goog-api-key"))
     }
 
-    @Test fun anthropicGenerateParsesText() = runBlocking {
+    @Test fun anthropicGenerateParsesText(): Unit = runBlocking {
         server.enqueue(json("""{"content":[{"type":"text","text":"سلام"}]}"""))
         val text = connector().generate(connection(ProviderProtocol.ANTHROPIC), "k-test", "mock-model", request)
         assertEquals("سلام", text)
@@ -83,7 +83,7 @@ class ProviderMockServerTest {
 
     // ---- بث لكل بروتوكول ----
 
-    @Test fun openAiStreamEmitsDeltasThenCompleted() = runBlocking {
+    @Test fun openAiStreamEmitsDeltasThenCompleted(): Unit = runBlocking {
         server.enqueue(sse(
             "data: {\"choices\":[{\"delta\":{\"content\":\"مر\"}}]}\n\n" +
                 "data: {\"choices\":[{\"delta\":{\"content\":\"حبا\"}}]}\n\n" +
@@ -94,7 +94,7 @@ class ProviderMockServerTest {
         assertEquals(2, events.count { it is GenerationEvent.TextDelta })
     }
 
-    @Test fun geminiStreamEmitsDeltasThenCompleted() = runBlocking {
+    @Test fun geminiStreamEmitsDeltasThenCompleted(): Unit = runBlocking {
         server.enqueue(sse(
             "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"أه\"}]}}]}\n\n" +
                 "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"لا\"}]}}]}\n\n"
@@ -103,7 +103,7 @@ class ProviderMockServerTest {
         assertEquals("أهلا", (events.last() as GenerationEvent.Completed).text)
     }
 
-    @Test fun anthropicStreamEmitsDeltasThenCompleted() = runBlocking {
+    @Test fun anthropicStreamEmitsDeltasThenCompleted(): Unit = runBlocking {
         server.enqueue(sse(
             "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"سلا\"}}\n\n" +
                 "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"م\"}}\n\n"
@@ -114,7 +114,7 @@ class ProviderMockServerTest {
 
     // ---- أخطاء مصنّفة عربيًا بلا تسريب جسم المزوّد ----
 
-    @Test fun httpErrorsAreClassifiedForEveryProtocol() = runBlocking {
+    @Test fun httpErrorsAreClassifiedForEveryProtocol(): Unit = runBlocking {
         val cases = listOf(
             401 to ProviderFailureKind.AUTH_INVALID,
             429 to ProviderFailureKind.QUOTA_EXCEEDED,
@@ -135,7 +135,7 @@ class ProviderMockServerTest {
         }
     }
 
-    @Test fun redirectIsNeverFollowedWithKey() = runBlocking {
+    @Test fun redirectIsNeverFollowedWithKey(): Unit = runBlocking {
         server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", server.url("/elsewhere").toString()))
         val error = assertThrows(ProviderCallException::class.java) {
             runBlocking {
@@ -146,7 +146,7 @@ class ProviderMockServerTest {
         assertEquals(1, server.requestCount)
     }
 
-    @Test fun malformedJsonIsProtocolErrorNotCrash() = runBlocking {
+    @Test fun malformedJsonIsProtocolErrorNotCrash(): Unit = runBlocking {
         server.enqueue(json("not-json"))
         val error = assertThrows(ProviderCallException::class.java) {
             runBlocking {
@@ -156,7 +156,7 @@ class ProviderMockServerTest {
         assertEquals(ProviderFailureKind.PROTOCOL_INCOMPATIBLE, error.kind)
     }
 
-    @Test fun oversizedBodyIsRejectedByBound() = runBlocking {
+    @Test fun oversizedBodyIsRejectedByBound(): Unit = runBlocking {
         server.enqueue(json("x".repeat(2 * 1024 * 1024 + 1024)))
         assertThrows(Exception::class.java) {
             runBlocking {
@@ -165,7 +165,7 @@ class ProviderMockServerTest {
         }
     }
 
-    @Test fun slowProviderTimesOutAsTransient() = runBlocking {
+    @Test fun slowProviderTimesOutAsTransient(): Unit = runBlocking {
         server.enqueue(
             json("""{"choices":[{"message":{"content":"بطيء"}}]}""")
                 .setBodyDelay(3, TimeUnit.SECONDS)
@@ -182,7 +182,7 @@ class ProviderMockServerTest {
         )
     }
 
-    @Test fun emptyStreamIsProtocolError() = runBlocking {
+    @Test fun emptyStreamIsProtocolError(): Unit = runBlocking {
         server.enqueue(sse("data: [DONE]\n\n"))
         assertThrows(ProviderCallException::class.java) {
             runBlocking {
@@ -193,7 +193,7 @@ class ProviderMockServerTest {
 
     // ---- الموافقة: سحابي محجوب، محلي يعمل ----
 
-    @Test fun cloudEndpointBlockedWithoutConsentInsideConnector() = runBlocking {
+    @Test fun cloudEndpointBlockedWithoutConsentInsideConnector(): Unit = runBlocking {
         val cloud = connection(ProviderProtocol.OPENAI_COMPAT)
             .copy(baseUrl = "https://api.example.com/v1")
         val error = assertThrows(ProviderCallException::class.java) {
@@ -203,14 +203,14 @@ class ProviderMockServerTest {
         assertEquals(0, server.requestCount)
     }
 
-    @Test fun localEndpointWorksWithoutCloudConsent() = runBlocking {
+    @Test fun localEndpointWorksWithoutCloudConsent(): Unit = runBlocking {
         server.enqueue(json("""{"choices":[{"message":{"content":"محلي"}}]}"""))
         val text = connector(consent = false)
             .generate(connection(ProviderProtocol.OPENAI_COMPAT).copy(requiresKey = false), "", "mock-model", request)
         assertEquals("محلي", text)
     }
 
-    @Test fun authCheckParsesModelList() = runBlocking {
+    @Test fun authCheckParsesModelList(): Unit = runBlocking {
         server.enqueue(json("""{"data":[{"id":"m1"},{"id":"m2"}]}"""))
         val result = connector().testAuthAndFetchModels(
             connection(ProviderProtocol.OPENAI_COMPAT), "k"
