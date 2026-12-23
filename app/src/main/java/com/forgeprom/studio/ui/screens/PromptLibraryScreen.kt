@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
@@ -37,6 +40,8 @@ import com.forgeprom.studio.core.data.PromptLibraryItem
 import com.forgeprom.studio.core.util.Exporter
 import com.forgeprom.studio.ui.components.EmptyState
 import com.forgeprom.studio.ui.components.PrimaryActionButton
+import com.forgeprom.studio.ui.components.QuickLink
+import com.forgeprom.studio.ui.components.RelatedLinksSection
 import com.forgeprom.studio.ui.components.ScreenHeading
 import com.forgeprom.studio.ui.components.ScreenNotice
 import com.forgeprom.studio.ui.components.observeScreenData
@@ -50,7 +55,10 @@ import java.util.Locale
 @Composable
 fun PromptLibraryScreen(
     container: AppContainer,
-    onOpenPrompt: (Long) -> Unit
+    onOpenPrompt: (Long) -> Unit,
+    onCreatePrompt: () -> Unit = {},
+    onOpenTemplates: () -> Unit = {},
+    onOpenProjects: () -> Unit = {}
 ) {
     val source: Flow<List<PromptLibraryItem>> = remember(container) { container.db.promptDao().library() }
     var retry by remember { mutableStateOf(0) }
@@ -81,6 +89,13 @@ fun PromptLibraryScreen(
             title = "الموجهات السابقة",
             subtitle = "افتح أي موجه محفوظ أو انسخه مجدداً من مكتبتك.",
             icon = Icons.Outlined.History
+        )
+        RelatedLinksSection(
+            links = listOf(
+                QuickLink(Icons.Outlined.AutoAwesome, "إنشاء موجه جديد", onCreatePrompt),
+                QuickLink(Icons.Outlined.Widgets, "القوالب", onOpenTemplates),
+                QuickLink(Icons.Outlined.Folder, "المشاريع", onOpenProjects)
+            )
         )
         OutlinedTextField(
             value = query,
@@ -124,7 +139,9 @@ fun PromptLibraryScreen(
                             "لا توجد موجهات محفوظة بعد. احفظ الموجه في مشروع ليظهر هنا ويمكنك الرجوع إليه ونسخه لاحقاً."
                         else "لا توجد نتائج مطابقة. جرّب كلمات بحث أخرى.",
                         modifier = Modifier.weight(1f),
-                        icon = Icons.Outlined.History
+                        icon = Icons.Outlined.History,
+                        actionLabel = if (prompts.isEmpty()) "إنشاء موجه جديد" else "مسح البحث",
+                        onAction = if (prompts.isEmpty()) onCreatePrompt else ({ query = "" })
                     )
                 } else {
                     LazyColumn(

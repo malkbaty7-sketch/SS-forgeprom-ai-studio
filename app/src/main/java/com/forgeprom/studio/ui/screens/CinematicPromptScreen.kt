@@ -19,6 +19,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.RecordVoiceOver
@@ -60,6 +63,8 @@ import com.forgeprom.studio.ui.components.LiquidGlassCapsule
 import com.forgeprom.studio.ui.components.LiquidGlassNoticeBanner
 import com.forgeprom.studio.ui.components.LiquidGlassSecondaryButton
 import com.forgeprom.studio.ui.components.LocalLiquidToast
+import com.forgeprom.studio.ui.components.QuickLink
+import com.forgeprom.studio.ui.components.RelatedLinksSection
 import com.forgeprom.studio.ui.components.ScreenHeading
 import com.forgeprom.studio.ui.components.SectionCard
 import com.forgeprom.studio.ui.components.liquidGlassTextFieldColors
@@ -76,7 +81,11 @@ import com.forgeprom.studio.ui.state.appViewModel
 @Composable
 fun CinematicPromptScreen(
     container: AppContainer,
-    onSaved: (Long) -> Unit
+    onSaved: (Long) -> Unit,
+    onOpenProjects: () -> Unit = {},
+    onCreatePrompt: () -> Unit = {},
+    onOpenTemplates: () -> Unit = {},
+    onOpenStoryBooks: () -> Unit = {}
 ) {
     val viewModel: CinematicPromptViewModel = appViewModel(container)
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -123,6 +132,17 @@ fun CinematicPromptScreen(
                 title = "صانع برومبتات الفيديو",
                 subtitle = "صورة وحركة وسلبي — محليًا دون إنترنت",
                 icon = Icons.Outlined.Movie
+            )
+        }
+
+        item(key = "cinematic-related") {
+            RelatedLinksSection(
+                links = listOf(
+                    QuickLink(Icons.Outlined.Folder, "المشاريع", onOpenProjects),
+                    QuickLink(Icons.Outlined.AutoAwesome, "إنشاء موجه", onCreatePrompt),
+                    QuickLink(Icons.Outlined.Widgets, "القوالب", onOpenTemplates),
+                    QuickLink(Icons.Outlined.MenuBook, "مكتبة الكتب", onOpenStoryBooks)
+                )
             )
         }
 

@@ -14,7 +14,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import com.forgeprom.studio.core.AppContainer
 import com.forgeprom.studio.core.data.StoryBookEntity
 import com.forgeprom.studio.ui.components.EmptyState
+import com.forgeprom.studio.ui.components.QuickLink
+import com.forgeprom.studio.ui.components.RelatedLinksSection
 import com.forgeprom.studio.ui.components.ScreenHeading
 import com.forgeprom.studio.ui.components.ScreenNotice
 import com.forgeprom.studio.ui.i18n.Text as LocalizedText
@@ -47,7 +52,13 @@ import java.util.Locale
  * gateway index remains a separate, explicit action in the scene dialog.
  */
 @Composable
-fun StoryBooksScreen(container: AppContainer, viewModel: StoryBooksViewModel) {
+fun StoryBooksScreen(
+    container: AppContainer,
+    viewModel: StoryBooksViewModel,
+    onOpenCinematic: () -> Unit = {},
+    onCreatePrompt: () -> Unit = {},
+    onOpenBackup: () -> Unit = {}
+) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     val toast = com.forgeprom.studio.ui.components.LocalLiquidToast.current
@@ -90,6 +101,13 @@ fun StoryBooksScreen(container: AppContainer, viewModel: StoryBooksViewModel) {
                 onClick = { epubPicker.launch(arrayOf("application/epub+zip", "application/octet-stream")) }
             ) { LocalizedText("استيراد EPUB") }
         }
+        RelatedLinksSection(
+            links = listOf(
+                QuickLink(Icons.Outlined.Movie, "صانع برومبتات الفيديو", onOpenCinematic),
+                QuickLink(Icons.Outlined.AutoAwesome, "إنشاء موجه", onCreatePrompt),
+                QuickLink(Icons.Outlined.Backup, "النسخ الاحتياطي", onOpenBackup)
+            )
+        )
         if (state.busy) ScreenNotice("جارٍ استخراج الكتاب وحفظه محلياً…", loading = true)
         state.error?.let { ScreenNotice(it) }
         state.message?.let { ScreenNotice(it) }
@@ -97,7 +115,9 @@ fun StoryBooksScreen(container: AppContainer, viewModel: StoryBooksViewModel) {
         if (state.loading) ScreenNotice("جارٍ تحميل المكتبة…", loading = true)
         else if (state.books.isEmpty()) EmptyState(
             text = "لا توجد كتب محلية بعد. استورد PDF نصياً أو EPUB غير محمي.",
-            icon = Icons.Outlined.MenuBook
+            icon = Icons.Outlined.MenuBook,
+            actionLabel = "فتح صانع برومبتات الفيديو",
+            onAction = onOpenCinematic
         ) else LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp)

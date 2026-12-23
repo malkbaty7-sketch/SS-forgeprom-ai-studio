@@ -1,6 +1,8 @@
 package com.forgeprom.studio.ui.screens
 
 import com.forgeprom.studio.ui.components.ActionGroup
+import com.forgeprom.studio.ui.components.QuickLink
+import com.forgeprom.studio.ui.components.RelatedLinksSection
 import com.forgeprom.studio.ui.components.ScreenHeading
 import com.forgeprom.studio.ui.components.ScreenNotice
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -12,7 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +46,13 @@ import kotlinx.coroutines.launch
  * R5 — مركز المحركات: الحالة الصادقة + المحرك الافتراضي لكل مهمة.
  */
 @Composable
-fun ModelsScreen(container: AppContainer, onOpenProviders: () -> Unit = {}) {
+fun ModelsScreen(
+    container: AppContainer,
+    onOpenProviders: () -> Unit = {},
+    onCreatePrompt: () -> Unit = {},
+    onOpenBackup: () -> Unit = {},
+    onOpenSettings: () -> Unit = {}
+) {
     val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
     val hubState by container.providerConnections.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -92,6 +103,13 @@ fun ModelsScreen(container: AppContainer, onOpenProviders: () -> Unit = {}) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         ScreenHeading("المحركات", icon = Icons.Outlined.Memory)
+        RelatedLinksSection(
+            links = listOf(
+                QuickLink(Icons.Outlined.AutoAwesome, "إنشاء موجه", onCreatePrompt),
+                QuickLink(Icons.Outlined.Backup, "النسخ الاحتياطي", onOpenBackup),
+                QuickLink(Icons.Outlined.Tune, "الإعدادات", onOpenSettings)
+            )
+        )
 
         SectionCard("مزوّدو الذكاء الاصطناعي والمساعد التلقائي") {
             val enabledCount = hubState.connections.count { it.enabled }

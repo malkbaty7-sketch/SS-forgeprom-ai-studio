@@ -6,6 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import com.forgeprom.studio.ui.components.ScreenNotice
 import com.forgeprom.studio.ui.components.observeScreenData
 import kotlinx.coroutines.flow.combine
+import com.forgeprom.studio.ui.components.EmptyState
+import com.forgeprom.studio.ui.components.QuickLink
+import com.forgeprom.studio.ui.components.RelatedLinksSection
 import com.forgeprom.studio.ui.components.ScreenHeading
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,7 +20,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
@@ -53,7 +61,12 @@ fun ProjectDetailScreen(
     container: AppContainer,
     projectId: Long,
     onOpenEditor: (Long) -> Unit,
-    onOpenConversations: (Long) -> Unit
+    onOpenConversations: (Long) -> Unit,
+    onCreatePrompt: () -> Unit = {},
+    onOpenCinematic: () -> Unit = {},
+    onOpenTemplates: () -> Unit = {},
+    onOpenBackup: () -> Unit = {},
+    onOpenProjects: () -> Unit = {}
 ) {
     var attempt by remember(projectId) { mutableStateOf(0) }
     val record by produceState<Result<com.forgeprom.studio.core.data.ProjectEntity?>?>(null, container, projectId, attempt) {
@@ -91,7 +104,7 @@ fun ProjectDetailScreen(
     val fmt = SimpleDateFormat("d MMM yyyy، HH:mm", Locale.getDefault())
 
     if (project == null) {
-        ScreenNotice("المشروع غير موجود أو حُذف.")
+        ScreenNotice("المشروع غير موجود أو حُذف.", action = "كل المشاريع") { onOpenProjects() }
         return
     }
 
@@ -126,6 +139,15 @@ fun ProjectDetailScreen(
                 OutlinedButton(onClick = { memoryText = project.description; memoryError = null; editMemory = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("تعديل ذاكرة المشروع")
                 }
+                RelatedLinksSection(
+                    links = listOf(
+                        QuickLink(Icons.Outlined.Movie, "السينمائي والمشاهد", onOpenCinematic),
+                        QuickLink(Icons.Outlined.AutoAwesome, "إنشاء موجه جديد", onCreatePrompt),
+                        QuickLink(Icons.Outlined.Widgets, "القوالب", onOpenTemplates),
+                        QuickLink(Icons.Outlined.Backup, "النسخ الاحتياطي", onOpenBackup),
+                        QuickLink(Icons.Outlined.Folder, "كل المشاريع", onOpenProjects)
+                    )
+                )
             }
         }
 
@@ -179,7 +201,11 @@ fun ProjectDetailScreen(
         if (searchQuery.isNotBlank()) {
             if (searchHits.isEmpty()) {
                 item {
-                    Text("لا توجد نتائج مطابقة للبحث.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    EmptyState(
+                        text = "لا توجد نتائج مطابقة للبحث داخل هذا المشروع.",
+                        actionLabel = "مسح البحث",
+                        onAction = { searchQuery = "" }
+                    )
                 }
             } else {
                 items(searchHits, key = { "hit-${it.kind}-${it.targetId}" }) { hit ->
@@ -207,7 +233,11 @@ fun ProjectDetailScreen(
         item { Text("الموجهات (" + prompts.size + ")", style = MaterialTheme.typography.titleMedium) }
         if (prompts.isEmpty()) {
             item {
-                Text("لا موجّهات في هذا المشروع بعد.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                EmptyState(
+                    text = "لا موجّهات في هذا المشروع بعد.",
+                    actionLabel = "إنشاء موجه جديد",
+                    onAction = onCreatePrompt
+                )
             }
         }
         items(prompts, key = { "prompt-${it.id}" }) { p ->

@@ -42,6 +42,11 @@ import com.forgeprom.studio.core.util.Exporter
 import com.forgeprom.studio.domain.CinematicEdit
 import com.forgeprom.studio.ui.components.ActionGroup
 import com.forgeprom.studio.ui.components.PrimaryActionButton
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Movie
+import com.forgeprom.studio.ui.components.QuickLink
+import com.forgeprom.studio.ui.components.RelatedLinksSection
 import com.forgeprom.studio.ui.components.ScreenNotice
 import com.forgeprom.studio.ui.i18n.Text
 import com.forgeprom.studio.ui.state.EditorViewModel
@@ -57,7 +62,9 @@ fun EditorScreen(
     viewModel: EditorViewModel,
     promptId: Long,
     onDone: () -> Unit,
-    onOpenCinematic: () -> Unit = {}
+    onOpenCinematic: () -> Unit = {},
+    onOpenProjects: () -> Unit = {},
+    onOpenPromptLibrary: () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsState()
     val versions by viewModel.versions.collectAsState()
@@ -160,6 +167,13 @@ fun EditorScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        RelatedLinksSection(
+            links = listOf(
+                QuickLink(Icons.Outlined.Movie, "السينمائي", onOpenCinematic),
+                QuickLink(Icons.Outlined.Folder, "المشاريع", onOpenProjects),
+                QuickLink(Icons.Outlined.History, "مكتبة الموجهات", onOpenPromptLibrary)
+            )
+        )
         pendingScene?.let { ready ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
