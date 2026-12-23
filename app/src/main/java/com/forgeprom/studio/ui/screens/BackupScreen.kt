@@ -13,7 +13,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.Icon
@@ -44,6 +48,8 @@ import com.forgeprom.studio.core.util.UriText
 import com.forgeprom.studio.ui.components.LiquidDialog
 import com.forgeprom.studio.ui.components.PhaseNote
 import com.forgeprom.studio.ui.components.PrimaryActionButton
+import com.forgeprom.studio.ui.components.QuickLink
+import com.forgeprom.studio.ui.components.RelatedLinksSection
 import com.forgeprom.studio.ui.components.ScreenHeading
 import com.forgeprom.studio.ui.components.ScreenNotice
 import com.forgeprom.studio.ui.components.SectionCard
@@ -60,7 +66,12 @@ import java.time.LocalDate
  * بعد معاينة محتوى الملف وخطة الدمج. التصدير والاستيراد عبر SAF.
  */
 @Composable
-fun BackupScreen(container: AppContainer) {
+fun BackupScreen(
+    container: AppContainer,
+    onOpenProjects: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onOpenAbout: () -> Unit = {}
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repository = container.backups
@@ -178,7 +189,14 @@ fun BackupScreen(container: AppContainer) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        ScreenHeading("النسخ الاحتياطي والاستعادة", icon = Icons.Outlined.UploadFile)
+        ScreenHeading("النسخ الاحتياطي والاستعادة", icon = Icons.Outlined.Backup)
+        RelatedLinksSection(
+            links = listOf(
+                QuickLink(Icons.Outlined.Folder, "المشاريع", onOpenProjects),
+                QuickLink(Icons.Outlined.Tune, "الإعدادات", onOpenSettings),
+                QuickLink(Icons.Outlined.Info, "حول التطبيق", onOpenAbout)
+            )
+        )
 
         if (busy) ScreenNotice("جارٍ تنفيذ العملية…", loading = true)
         message?.let { ScreenNotice(it) }

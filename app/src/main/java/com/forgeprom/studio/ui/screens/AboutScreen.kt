@@ -1,5 +1,11 @@
 package com.forgeprom.studio.ui.screens
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Tune
+import com.forgeprom.studio.ui.components.QuickLink
+import com.forgeprom.studio.ui.components.RelatedLinksSection
 import com.forgeprom.studio.ui.components.ScreenHeading
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,20 +27,31 @@ import com.forgeprom.studio.ui.components.StatusChip
  * حول التطبيق — سجل الميزات الكامل بحالته الصادقة.
  */
 @Composable
-fun AboutScreen() {
+fun AboutScreen(
+    onCreatePrompt: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onOpenBackup: () -> Unit = {}
+) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         ScreenHeading("Forgeprom Code Studio")
         Text(
-            "الإصدار 1.0.0-mvp (v2)",
+            "الإصدار 2.1.0",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             "استوديو عربي لصياغة موجزات هندسية احترافية من أفكارك — محلي أولاً، سحابي بموافقتك.",
             style = MaterialTheme.typography.bodyMedium
+        )
+        RelatedLinksSection(
+            links = listOf(
+                QuickLink(Icons.Outlined.AutoAwesome, "إنشاء موجه جديد", onCreatePrompt),
+                QuickLink(Icons.Outlined.Tune, "الإعدادات", onOpenSettings),
+                QuickLink(Icons.Outlined.Backup, "النسخ الاحتياطي", onOpenBackup)
+            )
         )
 
         Text(

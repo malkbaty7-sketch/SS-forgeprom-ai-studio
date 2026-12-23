@@ -114,7 +114,9 @@ fun ForgePromNavGraph(
                 onAbout = { navController.navigate(Destinations.ABOUT) },
                 onPromptHistory = { navController.navigate(Destinations.PROMPT_LIBRARY) },
                 onStoryBooks = { navController.navigate(Destinations.STORY_BOOKS) },
-                onCinematic = { navController.navigate(Destinations.CINEMATIC) }
+                onCinematic = { navController.navigate(Destinations.CINEMATIC) },
+                onBackup = { navController.navigate(Destinations.BACKUP) },
+                onModels = { onSelectTab(Destinations.MODELS) }
             )
         }
 
@@ -135,7 +137,9 @@ fun ForgePromNavGraph(
             AnalysisScreen(
                 container = container,
                 viewModel = generationViewModel,
-                onApproved = { navController.navigate(Destinations.RESULT) }
+                onApproved = { navController.navigate(Destinations.RESULT) },
+                onBackToCreate = { onSelectTab(Destinations.CREATE) },
+                onOpenTemplates = { navController.navigate(Destinations.TEMPLATES) }
             )
         }
 
@@ -151,7 +155,12 @@ fun ForgePromNavGraph(
                 onBack = { navController.popBackStack() },
                 onRegenerate = { generationViewModel.generate(settings.promptLanguage) },
                 viewModel = generationViewModel,
-                onOpenMenu = onOpenTopMenu
+                onOpenMenu = onOpenTopMenu,
+                onOpenProjects = { onSelectTab(Destinations.PROJECTS) },
+                onCreateNew = { onSelectTab(Destinations.CREATE) },
+                onOpenTemplates = { navController.navigate(Destinations.TEMPLATES) },
+                onOpenPromptLibrary = { navController.navigate(Destinations.PROMPT_LIBRARY) },
+                onOpenEditor = { promptId -> navController.navigate(Destinations.editor(promptId)) }
             )
         }
 
@@ -161,7 +170,10 @@ fun ForgePromNavGraph(
                 generationViewModel = generationViewModel,
                 onUseAnalysis = { navController.navigate(Destinations.ANALYSIS) },
                 onBack = { navController.popBackStack() },
-                onOpenMenu = onOpenTopMenu
+                onOpenMenu = onOpenTopMenu,
+                onCreatePrompt = { onSelectTab(Destinations.CREATE) },
+                onOpenProjects = { onSelectTab(Destinations.PROJECTS) },
+                onOpenTemplates = { navController.navigate(Destinations.TEMPLATES) }
             )
         }
 
@@ -190,25 +202,41 @@ fun ForgePromNavGraph(
                         launchSingleTop = true
                     }
                 },
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onCreatePrompt = { onSelectTab(Destinations.CREATE) },
+                onOpenPromptLibrary = { navController.navigate(Destinations.PROMPT_LIBRARY) },
+                onOpenCinematic = { navController.navigate(Destinations.CINEMATIC) }
             )
         }
 
         glassComposable(Destinations.PROMPT_LIBRARY) {
             PromptLibraryScreen(
                 container = container,
-                onOpenPrompt = { id -> navController.navigate(Destinations.editor(id)) }
+                onOpenPrompt = { id -> navController.navigate(Destinations.editor(id)) },
+                onCreatePrompt = { onSelectTab(Destinations.CREATE) },
+                onOpenTemplates = { navController.navigate(Destinations.TEMPLATES) },
+                onOpenProjects = { onSelectTab(Destinations.PROJECTS) }
             )
         }
 
         glassComposable(Destinations.STORY_BOOKS) {
-            StoryBooksScreen(container = container, viewModel = storyBooksViewModel)
+            StoryBooksScreen(
+                container = container,
+                viewModel = storyBooksViewModel,
+                onOpenCinematic = { navController.navigate(Destinations.CINEMATIC) },
+                onCreatePrompt = { onSelectTab(Destinations.CREATE) },
+                onOpenBackup = { navController.navigate(Destinations.BACKUP) }
+            )
         }
 
         glassComposable(Destinations.CINEMATIC) {
             CinematicPromptScreen(
                 container = container,
-                onSaved = { id -> navController.navigate(Destinations.projectDetail(id)) }
+                onSaved = { id -> navController.navigate(Destinations.projectDetail(id)) },
+                onOpenProjects = { onSelectTab(Destinations.PROJECTS) },
+                onCreatePrompt = { onSelectTab(Destinations.CREATE) },
+                onOpenTemplates = { navController.navigate(Destinations.TEMPLATES) },
+                onOpenStoryBooks = { navController.navigate(Destinations.STORY_BOOKS) }
             )
         }
 
@@ -220,7 +248,12 @@ fun ForgePromNavGraph(
                 onOpenEditor = { promptId -> navController.navigate(Destinations.editor(promptId)) },
                 onOpenConversations = { projectId ->
                     navController.navigate(Destinations.projectConversations(projectId))
-                }
+                },
+                onCreatePrompt = { onSelectTab(Destinations.CREATE) },
+                onOpenCinematic = { navController.navigate(Destinations.CINEMATIC) },
+                onOpenTemplates = { navController.navigate(Destinations.TEMPLATES) },
+                onOpenBackup = { navController.navigate(Destinations.BACKUP) },
+                onOpenProjects = { onSelectTab(Destinations.PROJECTS) }
             )
         }
 
@@ -230,7 +263,9 @@ fun ForgePromNavGraph(
                 container = container,
                 viewModel = conversationsViewModel,
                 projectId = projectId,
-                onOpenConversation = { id -> navController.navigate(Destinations.projectChat(id)) }
+                onOpenConversation = { id -> navController.navigate(Destinations.projectChat(id)) },
+                onOpenProjectDetail = { id -> navController.navigate(Destinations.projectDetail(id)) },
+                onOpenProjects = { onSelectTab(Destinations.PROJECTS) }
             )
         }
 
@@ -252,14 +287,19 @@ fun ForgePromNavGraph(
                 viewModel = editorViewModel,
                 promptId = promptId,
                 onDone = { navController.popBackStack() },
-                onOpenCinematic = { navController.navigate(Destinations.CINEMATIC) }
+                onOpenCinematic = { navController.navigate(Destinations.CINEMATIC) },
+                onOpenProjects = { onSelectTab(Destinations.PROJECTS) },
+                onOpenPromptLibrary = { navController.navigate(Destinations.PROMPT_LIBRARY) }
             )
         }
 
         glassComposable(Destinations.MODELS) {
             ModelsScreen(
                 container = container,
-                onOpenProviders = { navController.navigate(Destinations.PROVIDERS) }
+                onOpenProviders = { navController.navigate(Destinations.PROVIDERS) },
+                onCreatePrompt = { onSelectTab(Destinations.CREATE) },
+                onOpenBackup = { navController.navigate(Destinations.BACKUP) },
+                onOpenSettings = { onSelectTab(Destinations.SETTINGS) }
             )
         }
 
@@ -285,7 +325,20 @@ fun ForgePromNavGraph(
             )
         }
 
-        glassComposable(Destinations.BACKUP) { BackupScreen(container = container) }
-        glassComposable(Destinations.ABOUT) { AboutScreen() }
+        glassComposable(Destinations.BACKUP) {
+            BackupScreen(
+                container = container,
+                onOpenProjects = { onSelectTab(Destinations.PROJECTS) },
+                onOpenSettings = { onSelectTab(Destinations.SETTINGS) },
+                onOpenAbout = { navController.navigate(Destinations.ABOUT) }
+            )
+        }
+        glassComposable(Destinations.ABOUT) {
+            AboutScreen(
+                onCreatePrompt = { onSelectTab(Destinations.CREATE) },
+                onOpenSettings = { onSelectTab(Destinations.SETTINGS) },
+                onOpenBackup = { navController.navigate(Destinations.BACKUP) }
+            )
+        }
     }
 }

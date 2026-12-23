@@ -31,6 +31,9 @@ import com.forgeprom.studio.domain.PlatformPack
 import com.forgeprom.studio.ui.components.GlassShimmer
 import com.forgeprom.studio.ui.components.PrimaryActionButton
 import com.forgeprom.studio.ui.components.ScreenNotice
+import androidx.compose.material.icons.outlined.Widgets
+import com.forgeprom.studio.ui.components.QuickLink
+import com.forgeprom.studio.ui.components.RelatedLinksSection
 import com.forgeprom.studio.ui.components.SectionCard
 import com.forgeprom.studio.ui.i18n.Text
 import com.forgeprom.studio.ui.state.GenerationViewModel
@@ -43,14 +46,19 @@ import com.forgeprom.studio.ui.state.GenerationViewModel
 fun AnalysisScreen(
     container: AppContainer,
     viewModel: GenerationViewModel,
-    onApproved: () -> Unit
+    onApproved: () -> Unit,
+    onBackToCreate: () -> Unit = {},
+    onOpenTemplates: () -> Unit = {}
 ) {
     val settings by container.settings.settings.collectAsState(initial = AppSettings())
     val state by viewModel.state.collectAsState()
     val draft = state.draft
 
     if (draft == null) {
-        ScreenNotice("لا توجد فكرة للتحليل. ارجع إلى شاشة التوليد وأدخل فكرة جديدة.")
+        ScreenNotice(
+            "لا توجد فكرة للتحليل. ارجع إلى شاشة التوليد وأدخل فكرة جديدة.",
+            action = "تعديل الفكرة"
+        ) { onBackToCreate() }
         return
     }
 
@@ -68,6 +76,12 @@ fun AnalysisScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         ScreenNotice("راجع الفهم والافتراضات وعدّلها قبل التوليد. لا يُرسل شيء للسحابة دون موافقتك.")
+        RelatedLinksSection(
+            links = listOf(
+                QuickLink(Icons.Outlined.AutoAwesome, "تعديل الفكرة", onBackToCreate),
+                QuickLink(Icons.Outlined.Widgets, "القوالب", onOpenTemplates)
+            )
+        )
         Text(
             "النية المكتشفة: " + draft.intent,
             style = MaterialTheme.typography.titleMedium,
