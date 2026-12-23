@@ -101,3 +101,26 @@ class BackupImportPlanTest {
         assertEquals(2, plan.booksToInsert.single().partCount)
     }
 }
+
+class BackupImportPlanSummaryTest {
+
+    @Test
+    fun `summary counts inserts skips and no-op`() {
+        val document = BackupDocument(
+            exportedAt = "now",
+            projects = listOf(
+                BackupProject(id = 7, name = "جديد", createdAt = 1L, updatedAt = 1L)
+            ),
+            prompts = listOf(BackupPrompt(id = 11, projectId = 7, title = "م", content = "ح"))
+        )
+        val plan = BackupImportPlan.from(document) { null }
+        assertEquals(2, plan.totalToInsert)
+        assertEquals(0, plan.totalSkipped)
+        assertTrue(!plan.isNoOp)
+        assertTrue(plan.summaryAr().contains("سيُضاف 2"))
+
+        val existing = BackupImportPlan.from(document) { 7L }
+        assertTrue(existing.isNoOp)
+        assertTrue(existing.summaryAr().contains("لا جديد"))
+    }
+}
