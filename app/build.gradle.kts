@@ -16,8 +16,8 @@ android {
         applicationId = "com.forgeprom.studio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "2.0.0"
+        versionCode = 13
+        versionName = "2.1.0"
         // واجهة التطبيق عربية/إنجليزية فقط؛ إسقاط ترجمات المكتبات لبقية اللغات
         // يقلّص الموارد دون حذف أي نص يراه المستخدم.
         resourceConfigurations += setOf("ar", "en")

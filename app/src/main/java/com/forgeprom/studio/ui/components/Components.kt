@@ -194,7 +194,10 @@ fun EmptyState(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (actionLabel != null && onAction != null) {
-            OutlinedButton(onClick = onAction) { Text(actionLabel) }
+            OutlinedButton(
+                onClick = onAction,
+                modifier = Modifier.heightIn(min = StudioSpacing.touchTarget)
+            ) { Text(actionLabel) }
         }
     }
 }
@@ -442,7 +445,10 @@ fun ErrorState(message: String, onRetry: (() -> Unit)? = null, retryLabel: Strin
             modifier = Modifier.weight(1f)
         )
         if (onRetry != null) {
-            OutlinedButton(onClick = onRetry) {
+            OutlinedButton(
+                onClick = onRetry,
+                modifier = Modifier.heightIn(min = StudioSpacing.touchTarget)
+            ) {
                 Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.size(6.dp))
                 Text(retryLabel)
@@ -501,7 +507,10 @@ fun ScreenNotice(message: String, loading: Boolean = false, action: String? = nu
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         else Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(message, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        if (action != null) OutlinedButton(onClick = onAction) { Text(action) }
+        if (action != null) OutlinedButton(
+            onClick = onAction,
+            modifier = Modifier.heightIn(min = StudioSpacing.touchTarget)
+        ) { Text(action) }
     }
 }
 
