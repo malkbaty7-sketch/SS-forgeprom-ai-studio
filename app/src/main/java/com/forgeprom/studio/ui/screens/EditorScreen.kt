@@ -385,6 +385,11 @@ private fun VersionsDialog(
                                 val diffLines = com.forgeprom.studio.domain.TextDiff.diffLines(version.content, currentContent)
                                     .filter { it.kind != com.forgeprom.studio.domain.DiffLineKind.UNCHANGED }
                                     .take(20)
+                                Text(
+                                    com.forgeprom.studio.domain.TextDiff
+                                        .summarize(version.content, currentContent).summaryAr(),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                                 if (diffLines.isEmpty()) {
                                     Text("لا توجد فروقات عن النص الحالي.", style = MaterialTheme.typography.labelSmall)
                                 } else {
