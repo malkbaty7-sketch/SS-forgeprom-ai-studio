@@ -117,6 +117,8 @@ import com.forgeprom.studio.core.ai.ProviderPresets
 import com.forgeprom.studio.core.ai.ProviderProtocol
 import com.forgeprom.studio.core.ai.ProviderRoutingPolicy
 import com.forgeprom.studio.core.ai.ProviderTaskType
+import com.forgeprom.studio.core.ai.ProviderHttp
+import com.forgeprom.studio.domain.PrivacyReport
 import com.forgeprom.studio.core.registry.FeatureRegistry
 import com.forgeprom.studio.core.settings.AppSettings
 import com.forgeprom.studio.core.settings.LanguageStore
@@ -586,6 +588,37 @@ private fun SettingsGlassPane(
                 tint = colors.accentCyan,
                 onClick = onOpenProvidersTab
             )
+            // v2.0 — خصوصية حية: تُبنى من الموافقة والاتصالات الفعلية الآن،
+            // وتتغير فور سحب الموافقة أو تعطيل اتصال.
+            LocalizedText(
+                text = "ما يغادر جهازك فعلًا الآن",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary
+            )
+            PrivacyReport.build(
+                cloudConsent = settings.cloudConsent,
+                connections = hubSnapshot.connections.map { conn ->
+                    PrivacyReport.ConnectionSummary(
+                        name = conn.name,
+                        isLocal = ProviderHttp.isLocalEndpoint(conn.baseUrl),
+                        enabled = conn.enabled
+                    )
+                },
+                hasGateway = container.apiKeys.openAiBaseUrl().isNotBlank()
+            ).forEach { line ->
+                LocalizedText(
+                    text = (if (line.leavesDevice) "قد يغادر: " else "يبقى محليًا: ") + line.titleAr,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (line.leavesDevice) colors.warning else colors.success
+                )
+                LocalizedText(
+                    text = line.detailAr,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+            }
         }
 
         // مفاتيح API السريعة (تُحفظ مشفّرة)

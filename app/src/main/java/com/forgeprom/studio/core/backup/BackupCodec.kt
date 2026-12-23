@@ -17,6 +17,7 @@ object BackupRules {
     const val MAX_TEXT_CHARS = 400_000
     const val MAX_JSON_CHARS = 400_000
     const val MAX_BOOK_PART_CHARS = 10_000
+    const val MAX_BOOK_BOOKMARKS = 20_000
     const val MAX_CINEMATIC_CHARACTERS = 500
     const val MAX_CINEMATIC_EPISODES = 500
     const val MAX_CINEMATIC_SHOTS = 10_000
@@ -126,6 +127,16 @@ data class BackupStoryBookPart(
     val content: String
 )
 
+/** v2.0 — إشارة وملاحظة محلية؛ غياب الحقل في نسخ قديمة يعني لا إشارات. */
+data class BackupStoryBookBookmark(
+    val bookId: String,
+    val partIndex: Int,
+    val charOffset: Int = 0,
+    val note: String = "",
+    val excerpt: String = "",
+    val createdAt: Long = 0L
+)
+
 data class BackupCinematicCharacter(
     val id: Long,
     val nameAr: String,
@@ -185,6 +196,7 @@ data class BackupDocument(
     val messages: List<BackupMessage> = emptyList(),
     val storyBooks: List<BackupStoryBook> = emptyList(),
     val storyBookParts: List<BackupStoryBookPart> = emptyList(),
+    val storyBookBookmarks: List<BackupStoryBookBookmark> = emptyList(),
     val cinematicCharacters: List<BackupCinematicCharacter> = emptyList(),
     val cinematicEpisodes: List<BackupCinematicEpisode> = emptyList(),
     val cinematicShots: List<BackupCinematicShot> = emptyList()
@@ -218,6 +230,7 @@ data class BackupDocument(
             "messages" to messages.map { it.toMap() },
             "storyBooks" to storyBooks.map { it.toMap() },
             "storyBookParts" to storyBookParts.map { it.toMap() },
+            "storyBookBookmarks" to storyBookBookmarks.map { it.toMap() },
             "cinematicCharacters" to cinematicCharacters.map { it.toMap() },
             "cinematicEpisodes" to cinematicEpisodes.map { it.toMap() },
             "cinematicShots" to cinematicShots.map { it.toMap() }
@@ -252,6 +265,7 @@ data class BackupDocument(
             val messagesRaw = root.listField("messages")
             val storyBooksRaw = root.listField("storyBooks")
             val storyBookPartsRaw = root.listField("storyBookParts")
+            val storyBookBookmarksRaw = root.listField("storyBookBookmarks")
             val cinematicCharactersRaw = root.listField("cinematicCharacters")
             val cinematicEpisodesRaw = root.listField("cinematicEpisodes")
             val cinematicShotsRaw = root.listField("cinematicShots")
@@ -264,6 +278,9 @@ data class BackupDocument(
             require(messagesRaw.size <= BackupRules.MAX_MESSAGES) { "Too many messages" }
             require(storyBooksRaw.size <= BackupRules.MAX_BOOKS) { "Too many story books" }
             require(storyBookPartsRaw.size <= BackupRules.MAX_BOOK_PARTS) { "Too many story book parts" }
+            require(storyBookBookmarksRaw.size <= BackupRules.MAX_BOOK_BOOKMARKS) {
+                "Too many story book bookmarks"
+            }
             require(cinematicCharactersRaw.size <= BackupRules.MAX_CINEMATIC_CHARACTERS) {
                 "Too many cinematic characters"
             }
@@ -307,6 +324,9 @@ data class BackupDocument(
                 },
                 storyBookParts = storyBookPartsRaw.mapIndexed { i, item ->
                     storyBookPart(item.objectField("storyBookParts", i))
+                },
+                storyBookBookmarks = storyBookBookmarksRaw.mapIndexed { i, item ->
+                    storyBookBookmark(item.objectField("storyBookBookmarks", i))
                 },
                 cinematicCharacters = cinematicCharactersRaw.mapIndexed { i, item ->
                     cinematicCharacter(item.objectField("cinematicCharacters", i))
@@ -472,6 +492,21 @@ data class BackupDocument(
                 updatedAt = m.longField("updatedAt", 0L)
             )
 
+        private fun storyBookBookmark(m: Map<String, Any?>): BackupStoryBookBookmark {
+            val bookId = m.textField("bookId", 64)
+            require(bookId.isNotBlank()) { "Invalid bookmark book id" }
+            val partIndex = m.longField("partIndex", 0L)
+            require(partIndex in 0L..BackupRules.MAX_BOOK_PARTS.toLong()) { "Invalid bookmark part" }
+            return BackupStoryBookBookmark(
+                bookId = bookId,
+                partIndex = partIndex.toInt(),
+                charOffset = m.longField("charOffset", 0L).coerceIn(0L, 1_000_000L).toInt(),
+                note = m.textField("note", 1000),
+                excerpt = m.textField("excerpt", 500),
+                createdAt = m.longField("createdAt", 0L)
+            )
+        }
+
         private fun storyBookPart(m: Map<String, Any?>): BackupStoryBookPart {
             val bookId = m.textField("bookId", 64)
             require(bookId.isNotBlank()) { "Invalid book part id" }
@@ -536,6 +571,11 @@ private fun BackupStoryBook.toMap(): Map<String, Any?> = linkedMapOf(
 
 private fun BackupStoryBookPart.toMap(): Map<String, Any?> = linkedMapOf(
     "bookId" to bookId, "partIndex" to partIndex, "content" to content
+)
+
+private fun BackupStoryBookBookmark.toMap(): Map<String, Any?> = linkedMapOf(
+    "bookId" to bookId, "partIndex" to partIndex, "charOffset" to charOffset,
+    "note" to note, "excerpt" to excerpt, "createdAt" to createdAt
 )
 
 private fun BackupCinematicCharacter.toMap(): Map<String, Any?> = linkedMapOf(

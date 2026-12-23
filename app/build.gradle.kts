@@ -16,8 +16,8 @@ android {
         applicationId = "com.forgeprom.studio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.8.0"
+        versionCode = 12
+        versionName = "2.0.0"
         // واجهة التطبيق عربية/إنجليزية فقط؛ إسقاط ترجمات المكتبات لبقية اللغات
         // يقلّص الموارد دون حذف أي نص يراه المستخدم.
         resourceConfigurations += setOf("ar", "en")
@@ -181,6 +181,8 @@ dependencies {
 
     // R12 — اختبارات وحدة لطبقة المجال
     testImplementation("junit:junit:4.13.2")
+    // v2.0 — محاكاة مزودين محلية في الاختبارات فقط، بنفس إصدار OkHttp.
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 

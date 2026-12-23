@@ -736,4 +736,14 @@
     <string name="ui720">"Try Generate with your idea: review the impactful questions and pick a platform pack if you like."</string>
     <string name="ui721">"Open the video prompt maker: an episode board and a character card are ready to try."</string>
     <string name="ui722">"Everything is local and offline; the cloud only runs with your explicit consent from Engines."</string>
+    <string name="ui723">"Search inside the book"</string>
+    <string name="ui724">"Local search"</string>
+    <string name="ui725">"Bookmark note"</string>
+    <string name="ui726">"Bookmark here"</string>
+    <string name="ui727">"Bookmarks and notes"</string>
+    <string name="ui728">"Delete bookmark"</string>
+    <string name="ui729">"Change element type"</string>
+    <string name="ui730">"Add element manually"</string>
+    <string name="ui731">"Copy approximate design tokens"</string>
+    <string name="ui732">"What actually leaves your device now"</string>
 </resources>

@@ -41,6 +41,7 @@ class ProjectChatViewModel(private val container: AppContainer) : ViewModel() {
         val retryMessageId: Long? = null,
         val activeModelLabel: String = "",
         val failoverNotice: String? = null,
+        val lastReceiptSummary: String? = null,
         val streamingText: String = "",
         val partialDraft: String = "",
         val partialFailedConnectionId: String? = null,
@@ -367,6 +368,7 @@ class ProjectChatViewModel(private val container: AppContainer) : ViewModel() {
                                 streamingText = "",
                                 activeModelLabel = label,
                                 failoverNotice = outcome.failoverNoticeAr,
+                                lastReceiptSummary = outcome.receipt?.summaryAr(),
                                 partialDraft = "",
                                 partialFailedConnectionId = null,
                                 partialHasAlternative = false
@@ -386,6 +388,7 @@ class ProjectChatViewModel(private val container: AppContainer) : ViewModel() {
                                 partialDraft = outcome.partialText,
                                 partialFailedConnectionId = outcome.failedConnectionId,
                                 partialHasAlternative = outcome.hasAlternative,
+                                lastReceiptSummary = outcome.receipt?.summaryAr(),
                                 retryMessageId = message.id
                             )
                         }
@@ -393,6 +396,7 @@ class ProjectChatViewModel(private val container: AppContainer) : ViewModel() {
                             _state.value = _state.value.copy(
                                 busy = false,
                                 error = outcome.messageAr,
+                                lastReceiptSummary = outcome.receipt?.summaryAr(),
                                 retryMessageId = message.id
                             )
                         }
@@ -464,6 +468,7 @@ class ProjectChatViewModel(private val container: AppContainer) : ViewModel() {
                             busy = false,
                             activeModelLabel = label,
                             failoverNotice = outcome.failoverNoticeAr,
+                            lastReceiptSummary = outcome.receipt?.summaryAr(),
                             partialDraft = "",
                             partialFailedConnectionId = null,
                             partialHasAlternative = false,
@@ -484,13 +489,15 @@ class ProjectChatViewModel(private val container: AppContainer) : ViewModel() {
                             error = outcome.errorMessageAr,
                             partialDraft = mergedPartial,
                             partialFailedConnectionId = outcome.failedConnectionId,
-                            partialHasAlternative = outcome.hasAlternative
+                            partialHasAlternative = outcome.hasAlternative,
+                            lastReceiptSummary = outcome.receipt?.summaryAr()
                         )
                     }
                     is OrchestratorResult.Failure -> {
                         _state.value = _state.value.copy(
                             busy = false,
-                            error = outcome.messageAr
+                            error = outcome.messageAr,
+                            lastReceiptSummary = outcome.receipt?.summaryAr()
                         )
                     }
                 }

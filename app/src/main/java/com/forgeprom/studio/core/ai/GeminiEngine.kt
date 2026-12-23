@@ -8,12 +8,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /**
  * R5/R10 — محرك Gemini السحابي (اختياري).
@@ -25,13 +23,7 @@ class GeminiEngine(private val apiKeyStore: ApiKeyStore) : AiEngine {
     override val label = "Gemini سحابي (اختياري، بموافقة)"
     override val isLocal = false
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(90, TimeUnit.SECONDS)
-        .callTimeout(150, TimeUnit.SECONDS)
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .build()
+    private val client = ProviderHttp.client(readSeconds = 90, callSeconds = 150)
 
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 

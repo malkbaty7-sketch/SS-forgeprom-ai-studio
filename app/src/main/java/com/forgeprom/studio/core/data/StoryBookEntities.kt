@@ -44,3 +44,27 @@ data class StoryBookPartEntity(
     val partIndex: Int,
     val content: String
 )
+
+/**
+ * v2.0 — إشارة مرجعية وملاحظة على موضع داخل جزء كتاب. محلية فقط؛
+ * تدخل النسخ الاحتياطي ولا تُرسل لأي خدمة تلقائيًا.
+ */
+@Entity(
+    tableName = "story_book_bookmarks",
+    foreignKeys = [ForeignKey(
+        entity = StoryBookEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["bookId"],
+        onDelete = ForeignKey.CASCADE
+    )],
+    indices = [Index("bookId")]
+)
+data class StoryBookBookmarkEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val bookId: String,
+    val partIndex: Int,
+    val charOffset: Int = 0,
+    val note: String = "",
+    val excerpt: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)

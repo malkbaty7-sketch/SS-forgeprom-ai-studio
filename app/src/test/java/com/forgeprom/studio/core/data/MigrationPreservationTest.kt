@@ -27,7 +27,7 @@ class MigrationPreservationTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
-    fun v3DataSurvivesV4V5AndV6Migrations() {
+    fun v3DataSurvivesV4ToV7Migrations() {
         val name = "migration-test.db"
         context.deleteDatabase(name)
         createV3(name)
@@ -35,7 +35,8 @@ class MigrationPreservationTest {
             .addMigrations(
                 ForgepromDatabase.MIGRATION_3_4,
                 ForgepromDatabase.MIGRATION_4_5,
-                ForgepromDatabase.MIGRATION_5_6
+                ForgepromDatabase.MIGRATION_5_6,
+                ForgepromDatabase.MIGRATION_6_7
             )
             .build()
         try {
@@ -98,8 +99,18 @@ class MigrationPreservationTest {
                 val book = db.storyBookDao().run { insertBook(book()); insertParts(parts()); byId("book-1") }
                 assertEquals(1, book?.partCount ?: 0)
                 assertEquals(1, db.storyBookDao().partsOnce("book-1").size)
+                // v7 bookmarks usable, and cascade-deleted with their book.
+                val bookmarkId = db.storyBookDao().insertBookmark(
+                    StoryBookBookmarkEntity(
+                        bookId = "book-1", partIndex = 1, charOffset = 5,
+                        note = "مهم", excerpt = "مقتطف"
+                    )
+                )
+                assertTrue(bookmarkId > 0)
+                assertEquals(1, db.storyBookDao().allBookmarksOnce().size)
                 db.storyBookDao().deleteBook("book-1")
                 assertEquals(0, db.storyBookDao().partsOnce("book-1").size)
+                assertEquals(0, db.storyBookDao().allBookmarksOnce().size)
             }
         } finally {
             db.close()

@@ -11,6 +11,7 @@ import com.forgeprom.studio.core.data.ProjectEntity
 import com.forgeprom.studio.core.data.ProjectMessageEntity
 import com.forgeprom.studio.core.data.PromptEntity
 import com.forgeprom.studio.core.data.StoryBookEntity
+import com.forgeprom.studio.core.data.StoryBookBookmarkEntity
 import com.forgeprom.studio.core.data.StoryBookPartEntity
 
 /**
@@ -27,6 +28,7 @@ data class BackupImportPlan(
     val messagesToInsert: List<ProjectMessageEntity>,
     val booksToInsert: List<StoryBookEntity>,
     val partsToInsert: List<StoryBookPartEntity>,
+    val bookmarksToInsert: List<StoryBookBookmarkEntity> = emptyList(),
     val charactersToInsert: List<CinematicCharacterEntity> = emptyList(),
     val episodesToInsert: List<CinematicEpisodeEntity> = emptyList(),
     val shotsToInsert: List<CinematicShotEntity> = emptyList(),
@@ -205,6 +207,19 @@ data class BackupImportPlan(
                 }
             }
 
+            // v2.0 — إشارات الكتب المستوردة حديثًا فقط؛ كتاب موجود متخطى
+            // تبقى إشاراته المحلية كما هي بلا تكرار.
+            val insertedBookIds = books.mapTo(HashSet()) { it.id }
+            val bookmarks = document.storyBookBookmarks
+                .filter { it.bookId in insertedBookIds }
+                .map {
+                    StoryBookBookmarkEntity(
+                        bookId = it.bookId, partIndex = it.partIndex,
+                        charOffset = it.charOffset, note = it.note,
+                        excerpt = it.excerpt, createdAt = it.createdAt
+                    )
+                }
+
             // v1.8 — بطاقات وحلقات سينمائية: مطابقة موجودة تُتخطى مع إعادة
             // ربط لقطاتها بالبطاقة/الحلقة القائمة بدل التكرار.
             val characterIdMap = linkedMapOf<Long, Long>()
@@ -271,6 +286,7 @@ data class BackupImportPlan(
                 messagesToInsert = messages,
                 booksToInsert = books,
                 partsToInsert = parts,
+                bookmarksToInsert = bookmarks,
                 charactersToInsert = characters,
                 episodesToInsert = episodes,
                 shotsToInsert = shots,

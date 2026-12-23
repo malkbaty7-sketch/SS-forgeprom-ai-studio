@@ -4,5 +4,5 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": { "test": "node --test", "start": "node server.mjs" },
-  "dependencies": { "pg": "^8.23.1" }
+  "dependencies": { "pg": "8.23.1" }
 }

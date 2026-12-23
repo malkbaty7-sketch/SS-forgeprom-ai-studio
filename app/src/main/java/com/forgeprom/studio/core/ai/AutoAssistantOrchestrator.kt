@@ -12,7 +12,8 @@ sealed interface OrchestratorResult {
         val connectionName: String,
         val model: String,
         val switchedFromModel: String? = null,
-        val failoverNoticeAr: String? = null
+        val failoverNoticeAr: String? = null,
+        val receipt: RequestReceipt? = null
     ) : OrchestratorResult
 
     /**
@@ -25,12 +26,14 @@ sealed interface OrchestratorResult {
         val failedConnectionId: String,
         val failedModelLabel: String,
         val errorMessageAr: String,
-        val hasAlternative: Boolean
+        val hasAlternative: Boolean,
+        val receipt: RequestReceipt? = null
     ) : OrchestratorResult
 
     data class Failure(
         val kind: ProviderFailureKind,
-        val messageAr: String
+        val messageAr: String,
+        val receipt: RequestReceipt? = null
     ) : OrchestratorResult
 }
 
@@ -158,6 +161,7 @@ class AutoAssistantOrchestrator(
         }
         val model = modelOverride.ifBlank { conn.defaultModel }
         val attempt = runSingleConnection(conn, key, model, request, onProgressDelta)
+        val receipt = RequestReceipt(listOfNotNull(attempt.receiptAttempt), switched = false)
         return when (attempt) {
             is AttemptOutcome.Succeeded -> {
                 connectionStore.updateHealth(conn.id, ConnectionHealth.HEALTHY)
@@ -165,7 +169,8 @@ class AutoAssistantOrchestrator(
                     text = attempt.text,
                     connectionId = conn.id,
                     connectionName = conn.name,
-                    model = model
+                    model = model,
+                    receipt = receipt
                 )
             }
             is AttemptOutcome.PartialFailed -> {
@@ -176,12 +181,13 @@ class AutoAssistantOrchestrator(
                     failedConnectionId = conn.id,
                     failedModelLabel = "${conn.name} ($model)",
                     errorMessageAr = attempt.messageAr,
-                    hasAlternative = hasAlt
+                    hasAlternative = hasAlt,
+                    receipt = receipt
                 )
             }
             is AttemptOutcome.Failed -> {
                 connectionStore.updateHealth(conn.id, attempt.kind.health, attempt.messageAr)
-                OrchestratorResult.Failure(attempt.kind, attempt.messageAr)
+                OrchestratorResult.Failure(attempt.kind, attempt.messageAr, receipt)
             }
         }
     }
@@ -208,6 +214,12 @@ class AutoAssistantOrchestrator(
         val attemptedIds = mutableSetOf<String>()
         var switchedFrom: String? = alreadySwitchedFrom
         var lastFailure: AttemptOutcome.Failed? = null
+        val receiptAttempts = mutableListOf<ReceiptAttempt>()
+        fun receipt(stoppedForPaidSafety: Boolean = false) = RequestReceipt(
+            attempts = receiptAttempts.toList(),
+            switched = switchedFrom != null || receiptAttempts.size > 1,
+            stoppedForPaidSafety = stoppedForPaidSafety
+        )
 
         for ((index, conn) in candidates.withIndex()) {
             if (!attemptedIds.add(conn.id)) continue
@@ -224,7 +236,7 @@ class AutoAssistantOrchestrator(
                 onFailoverNotice?.invoke(FAILOVER_NOTICE_AR)
             }
 
-            val attempt = runWithBoundedRetries(conn, key, model, effectiveRequest, onProgressDelta)
+            val attempt = runWithBoundedRetries(conn, key, model, effectiveRequest, onProgressDelta, receiptAttempts)
             when (attempt) {
                 is AttemptOutcome.Succeeded -> {
                     connectionStore.updateHealth(conn.id, ConnectionHealth.HEALTHY)
@@ -234,7 +246,8 @@ class AutoAssistantOrchestrator(
                         connectionName = conn.name,
                         model = model,
                         switchedFromModel = switchedFrom,
-                        failoverNoticeAr = if (switchedFrom != null) FAILOVER_NOTICE_AR else null
+                        failoverNoticeAr = if (switchedFrom != null) FAILOVER_NOTICE_AR else null,
+                        receipt = receipt()
                     )
                 }
                 is AttemptOutcome.PartialFailed -> {
@@ -245,7 +258,8 @@ class AutoAssistantOrchestrator(
                         failedConnectionId = conn.id,
                         failedModelLabel = "${conn.name} ($model)",
                         errorMessageAr = attempt.messageAr,
-                        hasAlternative = remainingAlts
+                        hasAlternative = remainingAlts,
+                        receipt = receipt()
                     )
                 }
                 is AttemptOutcome.Failed -> {
@@ -253,7 +267,16 @@ class AutoAssistantOrchestrator(
                     lastFailure = attempt
                     // Never hide config/auth/safety/protocol errors by silently failing over.
                     if (!attempt.kind.failoverEligible) {
-                        return OrchestratorResult.Failure(attempt.kind, attempt.messageAr)
+                        return OrchestratorResult.Failure(attempt.kind, attempt.messageAr, receipt())
+                    }
+                    // v2.0 — لا إعادة إرسال صامتة لطلب غامض المصير لدى
+                    // مزوّد مدفوع/مجهول الكلفة: قد تكون الفوترة بدأت.
+                    if (!SafeSwitchPolicy.mayFailoverAfter(conn, attempt.kind)) {
+                        return OrchestratorResult.Failure(
+                            attempt.kind,
+                            attempt.messageAr + " " + SafeSwitchPolicy.AMBIGUOUS_PAID_NOTICE_AR,
+                            receipt(stoppedForPaidSafety = true)
+                        )
                     }
                     if (switchedFrom == null) {
                         switchedFrom = "${conn.name} ($model)"
@@ -265,7 +288,8 @@ class AutoAssistantOrchestrator(
         val finalError = lastFailure
         return OrchestratorResult.Failure(
             kind = finalError?.kind ?: ProviderFailureKind.SERVICE_UNAVAILABLE,
-            messageAr = "تعذّر الاستمرار مع جميع البدائل المسموح بها. ${finalError?.messageAr.orEmpty()}".trim()
+            messageAr = "تعذّر الاستمرار مع جميع البدائل المسموح بها. ${finalError?.messageAr.orEmpty()}".trim(),
+            receipt = receipt()
         )
     }
 
@@ -274,13 +298,15 @@ class AutoAssistantOrchestrator(
         key: String,
         model: String,
         request: GenerationRequest,
-        onProgressDelta: ((String) -> Unit)?
+        onProgressDelta: ((String) -> Unit)?,
+        receiptAttempts: MutableList<ReceiptAttempt>
     ): AttemptOutcome {
         var retries = 0
         while (true) {
             val outcome = runSingleConnection(conn, key, model, request, onProgressDelta)
+            outcome.receiptAttempt?.let { receiptAttempts.add(it) }
             if (outcome is AttemptOutcome.Failed &&
-                ProviderErrorClassifier.isTransientRetryable(outcome.kind) &&
+                SafeSwitchPolicy.mayRetrySameConnection(conn, outcome.kind) &&
                 retries < maxTransientRetries
             ) {
                 retries++
@@ -315,12 +341,18 @@ class AutoAssistantOrchestrator(
             val finalText = (completedText ?: partial.toString()).trim()
             if (finalText.isBlank()) {
                 metricsStore?.recordFailure(conn.id)
-                AttemptOutcome.Failed(ProviderFailureKind.PROTOCOL_INCOMPATIBLE, "لم يُرجع المزوّد نصاً.")
+                AttemptOutcome.Failed(
+                    ProviderFailureKind.PROTOCOL_INCOMPATIBLE, "لم يُرجع المزوّد نصاً.",
+                    receiptAttempt(conn, model, "رد فارغ", startedAt, request, 0)
+                )
             } else {
                 metricsStore?.recordSuccess(conn.id, System.currentTimeMillis() - startedAt)
-                val estTokens = ((request.instruction.length + finalText.length) / 4L).coerceAtLeast(1L)
+                val estTokens = RequestReceipt.estimateTokens(request.instruction.length, finalText.length)
                 usageTracker?.recordUsage(conn.id, estTokens)
-                AttemptOutcome.Succeeded(finalText)
+                AttemptOutcome.Succeeded(
+                    finalText,
+                    receiptAttempt(conn, model, "نجاح", startedAt, request, finalText.length)
+                )
             }
         } catch (e: CancellationException) {
             throw e
@@ -328,13 +360,32 @@ class AutoAssistantOrchestrator(
             metricsStore?.recordFailure(conn.id)
             val kind = ProviderErrorClassifier.classifyThrowable(e)
             val msg = e.message?.takeIf { it.isNotBlank() } ?: kind.defaultMessageAr
+            val receipt = receiptAttempt(
+                conn, model, "فشل: " + kind.name, startedAt, request, partial.length
+            )
             if (partial.isNotEmpty()) {
-                AttemptOutcome.PartialFailed(partial.toString(), kind, msg)
+                AttemptOutcome.PartialFailed(partial.toString(), kind, msg, receipt)
             } else {
-                AttemptOutcome.Failed(kind, msg)
+                AttemptOutcome.Failed(kind, msg, receipt)
             }
         }
     }
+
+    private fun receiptAttempt(
+        conn: ProviderConnection,
+        model: String,
+        outcomeAr: String,
+        startedAt: Long,
+        request: GenerationRequest,
+        responseChars: Int
+    ): ReceiptAttempt = ReceiptAttempt(
+        connectionName = conn.name,
+        model = model,
+        costTier = conn.costTier,
+        outcomeAr = outcomeAr,
+        durationMs = (System.currentTimeMillis() - startedAt).coerceAtLeast(0L),
+        estimatedTokens = RequestReceipt.estimateTokens(request.instruction.length, responseChars)
+    )
 
     private fun attachHandoff(
         request: GenerationRequest,
@@ -356,15 +407,21 @@ class AutoAssistantOrchestrator(
     }
 
     private sealed interface AttemptOutcome {
-        data class Succeeded(val text: String) : AttemptOutcome
+        val receiptAttempt: ReceiptAttempt?
+        data class Succeeded(
+            val text: String,
+            override val receiptAttempt: ReceiptAttempt? = null
+        ) : AttemptOutcome
         data class PartialFailed(
             val partialText: String,
             val kind: ProviderFailureKind,
-            val messageAr: String
+            val messageAr: String,
+            override val receiptAttempt: ReceiptAttempt? = null
         ) : AttemptOutcome
         data class Failed(
             val kind: ProviderFailureKind,
-            val messageAr: String
+            val messageAr: String,
+            override val receiptAttempt: ReceiptAttempt? = null
         ) : AttemptOutcome
     }
 }

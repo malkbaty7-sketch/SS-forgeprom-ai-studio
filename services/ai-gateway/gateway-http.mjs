@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { generate, generateStream } from './provider.mjs';
-import { BillingError } from './billing.mjs';
+import { BillingError, invoiceInput } from './billing.mjs';
 import { webQuery } from './web-search.mjs';
 import { meteredGeneration, tokenCounts } from './usage.mjs';
 
@@ -16,6 +16,32 @@ export function createGateway({
   // حد محاولات المصادقة الفاشلة لكل IP (SEC-06): 10 فشل/دقيقة ثم حظر دقيقة.
   // خلف وكيل عكسي يرى الخادم IP الوكيل، فيلزم حد معدل عند الوكيل أيضاً.
   const authFailures = new Map();
+  // حد معدل قراءة لكل حساب (v2.0): الاستعلامات الرخيصة لا تتحول إلى
+  // إغراق لقاعدة البيانات أو كشف توقيت. 120 قراءة/دقيقة لكل حساب.
+  const READ_LIMIT_PER_MINUTE = 120;
+  const readWindows = new Map();
+  function readRetryAfter(accountKey, now) {
+    if (readWindows.size > 10_000) {
+      for (const [key, entry] of readWindows) {
+        if (now - entry.windowStart >= 60_000) readWindows.delete(key);
+      }
+    }
+    const entry = readWindows.get(accountKey);
+    if (!entry || now - entry.windowStart >= 60_000) {
+      readWindows.set(accountKey, { count: 1, windowStart: now });
+      return 0;
+    }
+    entry.count++;
+    return entry.count > READ_LIMIT_PER_MINUTE
+      ? Math.max(1, Math.ceil((entry.windowStart + 60_000 - now) / 1000))
+      : 0;
+  }
+  function readLimited(res, accountKey) {
+    const wait = readRetryAfter(accountKey, clock());
+    if (!wait) return false;
+    send(res, 429, { error: 'Read rate limit reached' }, { 'Retry-After': String(wait) });
+    return true;
+  }
   function authRetryAfter(ip, now) {
     const entry = authFailures.get(ip);
     if (!entry) return 0;
@@ -82,9 +108,11 @@ export function createGateway({
     authFailures.delete(clientIp);
     accountKey = account.key;
     if (req.method === 'GET' && req.url === '/metrics') {
+      if (readLimited(res, account.key)) return;
       return account.admin ? send(res, 200, { ...metrics, active }) : send(res, 403, { error: 'Forbidden' });
     }
     if (usage && req.method === 'GET' && req.url === '/v1/usage') {
+      if (readLimited(res, account.key)) return;
       try { return send(res, 200, { days: await usage.recent(account.key) }); }
       catch { return send(res, 503, { error: 'Usage service unavailable' }); }
     }
@@ -93,8 +121,7 @@ export function createGateway({
       if (active >= 4) return send(res, 429, { error: 'Gateway busy' }, { 'Retry-After': '2' });
       active++;
       try {
-        const retryAfter = await takeQuota(account);
-        if (retryAfter) return send(res, 429, { error: 'Account limit reached' }, { 'Retry-After': String(retryAfter) });
+        // التحقق الرخيص قبل حجز الحصة: طلب 400 لا يستهلك حصة المستخدم.
         const chunks = [];
         let length = 0;
         for await (const chunk of req.iterator({ destroyOnReturn: false })) {
@@ -106,6 +133,8 @@ export function createGateway({
         try { query = webQuery(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
         catch { return send(res, 400, { error: 'Invalid JSON' }); }
         if (!query) return send(res, 400, { error: 'Expected a query up to 300 UTF-16 units without control characters' });
+        const retryAfter = await takeQuota(account);
+        if (retryAfter) return send(res, 429, { error: 'Account limit reached' }, { 'Retry-After': String(retryAfter) });
         return send(res, 200, { results: await webSearch(query) });
       } catch {
         return send(res, 503, { error: 'Web search unavailable' });
@@ -113,12 +142,14 @@ export function createGateway({
     }
     if (billing && req.url === '/v1/billing/invoices' && ['GET', 'POST'].includes(req.method)) {
       if (req.method === 'POST' && !account.admin) return send(res, 403, { error: 'Forbidden' });
+      if (req.method === 'GET') {
+        if (readLimited(res, account.key)) return;
+        try { return send(res, 200, { invoices: await billing.list(account.key) }); }
+        catch { return send(res, 503, { error: 'Billing unavailable' }); }
+      }
       if (active >= 4) return send(res, 429, { error: 'Gateway busy' }, { 'Retry-After': '2' });
       active++;
       try {
-        const retryAfter = await takeQuota(account);
-        if (retryAfter) return send(res, 429, { error: 'Account limit reached' }, { 'Retry-After': String(retryAfter) });
-        if (req.method === 'GET') return send(res, 200, { invoices: await billing.list(account.key) });
         const chunks = [];
         let length = 0;
         for await (const chunk of req.iterator({ destroyOnReturn: false })) {
@@ -129,6 +160,9 @@ export function createGateway({
         let input;
         try { input = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
         catch { return send(res, 400, { error: 'Invalid JSON' }); }
+        invoiceInput(input);
+        const retryAfter = await takeQuota(account);
+        if (retryAfter) return send(res, 429, { error: 'Account limit reached' }, { 'Retry-After': String(retryAfter) });
         return send(res, 200, await billing.issue(input));
       } catch (error) {
         if (error instanceof BillingError) return send(res, error.status, { error: error.message });
@@ -137,23 +171,38 @@ export function createGateway({
     }
     const jobId = /^\/v1\/jobs\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/.exec(req.url)?.[1];
     if (jobs && req.method === 'GET' && jobId) {
+      if (readLimited(res, account.key)) return;
       try {
         const job = await jobs.status(account.key, jobId);
         return job ? send(res, 200, job) : send(res, 404, { error: 'Not found' });
       } catch { return send(res, 503, { error: 'Job service unavailable' }); }
     }
-    const book = story && /^\/v1\/story\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})(?:\/(chapters|search))?$/.exec(req.url);
-    const storyAction = book && ({ 'POST:chapters': 'index', 'POST:search': 'search', 'DELETE:': 'remove' })[`${req.method}:${book[2] ?? ''}`];
+    const book = story && /^\/v1\/story\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})(?:\/(chapters|search|progress))?$/.exec(req.url);
+    const storyAction = book && ({ 'POST:chapters': 'index', 'POST:search': 'search', 'GET:progress': 'progress', 'DELETE:': 'remove' })[`${req.method}:${book[2] ?? ''}`];
     const enqueue = jobs && req.url === '/v1/jobs';
+    if (storyAction === 'progress') {
+      if (readLimited(res, account.key)) return;
+      try { return send(res, 200, await story.progress(account.key, book[1])); }
+      catch { return send(res, 503, { error: 'Story index unavailable' }); }
+    }
     if (!storyAction && (req.method !== 'POST' || (!enqueue && req.url !== '/v1/chat/completions'))) return send(res, 404, { error: 'Not found' });
     if (active >= 4) return send(res, 429, { error: 'Gateway busy' }, { 'Retry-After': '2' });
     active++;
     try {
-      let retryAfter;
-      try { retryAfter = await takeQuota(account); }
-      catch { return send(res, 503, { error: 'Quota service unavailable' }); }
-      if (retryAfter) return send(res, 429, { error: 'Account limit reached' }, { 'Retry-After': String(retryAfter) });
+      // v2.0 — الحصة تُحجز بعد التحقق الرخيص من الجسم، فطلب 400 لا
+      // يستهلك حصة، ولا عمل مكلف (تضمين/توليد) يبدأ قبل الحجز.
+      const reserveQuota = async () => {
+        let retryAfter;
+        try { retryAfter = await takeQuota(account); }
+        catch { send(res, 503, { error: 'Quota service unavailable' }); return false; }
+        if (retryAfter) {
+          send(res, 429, { error: 'Account limit reached' }, { 'Retry-After': String(retryAfter) });
+          return false;
+        }
+        return true;
+      };
       if (storyAction === 'remove') {
+        if (!(await reserveQuota())) return;
         try { await story.remove(account.key, book[1]); return send(res, 200, { deleted: true }); }
         catch { return send(res, 503, { error: 'Story index unavailable' }); }
       }
@@ -178,11 +227,13 @@ export function createGateway({
             if (!Number.isInteger(chapter) || chapter < 1 || chapter > 1000 || !chunks.length) {
               return send(res, 400, { error: 'Expected chapter 1–1000 and text up to 12000 characters' });
             }
+            if (!(await reserveQuota())) return;
             await story.index(account.key, book[1], chapter, chunks);
             return send(res, 200, { chunks: chunks.length });
           }
           const query = typeof body?.query === 'string' ? body.query.trim() : '';
           if (!query || query.length > 2000) return send(res, 400, { error: 'Expected query up to 2000 UTF-16 units' });
+          if (!(await reserveQuota())) return;
           return send(res, 200, { passages: await story.search(account.key, book[1], query) });
         } catch { return send(res, 503, { error: 'Story index or embedding provider unavailable' }); }
       }
@@ -195,6 +246,7 @@ export function createGateway({
       if (streaming && enqueue) {
         return send(res, 400, { error: 'Streaming cannot be queued' });
       }
+      if (!(await reserveQuota())) return;
       if (enqueue) {
         try {
           const id = await jobs.enqueue(account.key, messages.map(({ role, content }) => ({ role, content })));

@@ -87,6 +87,7 @@ class BackupRepository(private val db: ForgepromDatabase) {
                     messages = db.projectMessageDao().allOnce().map { it.toBackup() },
                     storyBooks = db.storyBookDao().allBooksOnce().map { it.toBackup() },
                     storyBookParts = db.storyBookDao().allPartsOnce().map { it.toBackup() },
+                    storyBookBookmarks = db.storyBookDao().allBookmarksOnce().map { it.toBackup() },
                     cinematicCharacters = db.cinematicCharacterDao().allOnce().map { it.toBackup() },
                     cinematicEpisodes = db.cinematicEpisodeDao().allOnce().map { it.toBackup() },
                     cinematicShots = db.cinematicShotDao().allOnce().map { it.toBackup() }
@@ -216,6 +217,7 @@ class BackupRepository(private val db: ForgepromDatabase) {
                 db.storyBookDao().insertBook(planned.copy(projectId = projectId, promptId = promptId))
             }
             plan.partsToInsert.chunked(100).forEach { db.storyBookDao().insertParts(it) }
+            plan.bookmarksToInsert.chunked(100).forEach { db.storyBookDao().insertBookmarks(it) }
             val characterIdMap = HashMap<Long, Long>()
             // البطاقات المتخطاة أعيد ربطها في الخطة بمعرّف القائمة؛ الجديدة تُنشأ هنا.
             plan.charactersToInsert.forEach { planned ->
@@ -307,6 +309,12 @@ private fun StoryBookEntity.toBackup(): BackupStoryBook = BackupStoryBook(
 
 private fun StoryBookPartEntity.toBackup(): BackupStoryBookPart = BackupStoryBookPart(
     bookId = bookId, partIndex = partIndex, content = content
+)
+
+private fun com.forgeprom.studio.core.data.StoryBookBookmarkEntity.toBackup():
+    BackupStoryBookBookmark = BackupStoryBookBookmark(
+    bookId = bookId, partIndex = partIndex, charOffset = charOffset,
+    note = note, excerpt = excerpt, createdAt = createdAt
 )
 
 private fun CinematicCharacterEntity.toBackup(): BackupCinematicCharacter =

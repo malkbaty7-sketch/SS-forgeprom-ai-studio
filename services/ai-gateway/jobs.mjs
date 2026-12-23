@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
+import { createPool } from './db.mjs';
 
 export function createJobs(connectionString, { pool } = {}) {
-  const db = pool ?? new Pool({ connectionString, max: 4, connectionTimeoutMillis: 2000, statement_timeout: 5000 });
-  if (!pool) db.on('error', () => console.error('Job database connection failed'));
+  const db = pool ?? createPool(connectionString);
   return {
     async enqueue(account, messages) {
       const id = randomUUID();
