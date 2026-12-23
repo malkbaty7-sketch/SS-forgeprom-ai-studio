@@ -1,6 +1,5 @@
 package com.forgeprom.studio.core.ai
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
@@ -12,8 +11,6 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.annotation.Config
 import java.util.concurrent.TimeUnit
 
 /**
@@ -21,8 +18,6 @@ import java.util.concurrent.TimeUnit
  * بث وأخطاء ومهلات وحدود ردود لكل بروتوكول، بلا مفاتيح حقيقية وبلا شبكة
  * خارجية. هذا لا يثبت توافق مزوّد حي؛ يثبت سلوك العميل أمام ردود معروفة.
  */
-@RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
 class ProviderMockServerTest {
 
     private lateinit var server: MockWebServer
