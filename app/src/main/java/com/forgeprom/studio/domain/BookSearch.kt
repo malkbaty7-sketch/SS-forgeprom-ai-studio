@@ -58,7 +58,7 @@ object BookSearch {
             val proximityBonus = if (terms.size > 1 && span in 1..400) 20 else 0
             // v2.2 — جزء يحوي كل المصطلحات يتقدم على جزء يكرر مصطلحًا
             // واحدًا كثيرًا، والتكرار نفسه مسقوف حتى لا يهيمن جزء ضخم.
-            val allTermsBonus = if (terms.size > 1 && termsFound == terms.size) 100 else 0
+            val allTermsBonus = if (terms.size > 1 && termsFound == terms.size) 200 else 0
             val cappedOccurrences = minOf(occurrences, 20)
             hits += Hit(
                 partIndex = partIndex,
