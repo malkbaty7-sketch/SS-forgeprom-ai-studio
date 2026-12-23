@@ -10,7 +10,34 @@ data class DiffLine(
 /**
  * Pure Kotlin line-based diff (LCS) for comparing prompt versions in EditorScreen.
  */
+data class DiffSummary(
+    val added: Int,
+    val removed: Int,
+    val unchanged: Int,
+    /** نسبة الأسطر المشتركة 0..1؛ 1 عند تطابق النصين. */
+    val similarity: Double
+) {
+    fun summaryAr(): String =
+        "أُضيف $added سطرًا وحُذف $removed وبقي $unchanged دون تغيير " +
+            "(تشابه ${(similarity * 100).toInt()}٪)"
+}
+
 object TextDiff {
+
+    /** v2.2 — ملخص عددي للمقارنة قبل عرض الأسطر المفصلة. */
+    fun summarize(oldText: String, newText: String): DiffSummary {
+        val lines = diffLines(oldText, newText)
+        val added = lines.count { it.kind == DiffLineKind.ADDED }
+        val removed = lines.count { it.kind == DiffLineKind.REMOVED }
+        val unchanged = lines.count { it.kind == DiffLineKind.UNCHANGED }
+        val total = unchanged + maxOf(added, removed)
+        return DiffSummary(
+            added = added,
+            removed = removed,
+            unchanged = unchanged,
+            similarity = if (total == 0) 1.0 else unchanged.toDouble() / total
+        )
+    }
 
     fun diffLines(oldText: String, newText: String): List<DiffLine> {
         val oldLines = if (oldText.isEmpty()) emptyList() else oldText.lines()

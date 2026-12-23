@@ -16,7 +16,9 @@ data class ProjectSearchHit(
     val kind: ProjectSearchKind,
     val title: String,
     val snippet: String,
-    val targetId: Long
+    val targetId: Long,
+    /** v2.2 — درجة صلة للترتيب: العنوان أقوى من المحتوى. */
+    val score: Int = 0
 )
 
 /**
@@ -47,8 +49,11 @@ object ProjectUnifiedSearch {
                     ProjectSearchHit(
                         kind = ProjectSearchKind.PROMPT,
                         title = p.title,
-                        snippet = p.content.take(140),
-                        targetId = p.id
+                        snippet = ArabicSearch.snippetAround(p.content, trimmed),
+                        targetId = p.id,
+                        score = ArabicSearch.score(p.title, trimmed) * 3 +
+                            ArabicSearch.score(p.content, trimmed) +
+                            ArabicSearch.score(p.goal, trimmed) * 2
                     )
                 )
             }
@@ -63,8 +68,10 @@ object ProjectUnifiedSearch {
                     ProjectSearchHit(
                         kind = ProjectSearchKind.ANALYSIS,
                         title = a.intent.ifBlank { "تحليل فكرة" },
-                        snippet = a.summary.take(140),
-                        targetId = a.id
+                        snippet = ArabicSearch.snippetAround(a.summary, trimmed),
+                        targetId = a.id,
+                        score = ArabicSearch.score(a.intent, trimmed) * 3 +
+                            ArabicSearch.score(a.summary, trimmed)
                     )
                 )
             }
@@ -78,8 +85,10 @@ object ProjectUnifiedSearch {
                     ProjectSearchHit(
                         kind = ProjectSearchKind.FILE,
                         title = f.fileName,
-                        snippet = f.content.take(140),
-                        targetId = f.id
+                        snippet = ArabicSearch.snippetAround(f.content, trimmed),
+                        targetId = f.id,
+                        score = ArabicSearch.score(f.fileName, trimmed) * 3 +
+                            ArabicSearch.score(f.content, trimmed)
                     )
                 )
             }
@@ -93,13 +102,16 @@ object ProjectUnifiedSearch {
                     ProjectSearchHit(
                         kind = ProjectSearchKind.MESSAGE,
                         title = m.conversationTitle,
-                        snippet = m.content.take(140),
-                        targetId = m.conversationId
+                        snippet = ArabicSearch.snippetAround(m.content, trimmed),
+                        targetId = m.conversationId,
+                        score = ArabicSearch.score(m.conversationTitle, trimmed) * 2 +
+                            ArabicSearch.score(m.content, trimmed)
                     )
                 )
             }
         }
 
-        return hits.take(limit)
+        // v2.2 — ترتيب بالصلة لا بترتيب الإدخال؛ الثبات عند التساوي.
+        return hits.sortedByDescending { it.score }.take(limit.coerceAtLeast(0))
     }
 }

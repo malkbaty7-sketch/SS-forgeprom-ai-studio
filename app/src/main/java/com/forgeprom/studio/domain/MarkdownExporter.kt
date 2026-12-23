@@ -16,7 +16,7 @@ object MarkdownExporter {
         continuity: ContinuitySnapshot?,
         messages: List<ProjectMessageEntity>
     ): String = buildString {
-        appendLine("# $conversationTitle")
+        appendLine("# " + ExportSafety.escapeMarkdownInline(conversationTitle))
         if (projectName.isNotBlank()) {
             appendLine("**المشروع:** $projectName")
         }
@@ -55,7 +55,7 @@ object MarkdownExporter {
     }.trimEnd()
 
     fun exportStoryBibleMarkdown(bookTitle: String, bible: StoryBible): String = buildString {
-        appendLine("# مرجع القصة (Story Bible): $bookTitle")
+        appendLine("# مرجع القصة (Story Bible): " + ExportSafety.escapeMarkdownInline(bookTitle))
         appendLine()
         if (bible.characters.isNotEmpty()) {
             appendLine("## الشخصيات")
@@ -95,7 +95,7 @@ object MarkdownExporter {
         promptTitlesAndContent: List<Pair<String, String>>,
         analysisSummaries: List<String>
     ): String = buildString {
-        appendLine("# تقرير المشروع: ${projectName.ifBlank { "مشروع بلا اسم" }}")
+        appendLine("# تقرير المشروع: " + ExportSafety.escapeMarkdownInline(projectName.ifBlank { "مشروع بلا اسم" }))
         appendLine()
         if (description.isNotBlank()) {
             appendLine("## الوصف")
